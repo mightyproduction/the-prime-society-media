@@ -181,7 +181,8 @@ Deno.serve(async req => {
       }
       return reply(200, { ok: true, status: 'active', transport: 'livekit-webrtc', has_live_media: true });
     }
-\n  } catch (error) {
+
+  } catch (error) {
     return reply(500, { error: error instanceof Error ? error.message : 'Unable to control station output.' });
   }
 });
