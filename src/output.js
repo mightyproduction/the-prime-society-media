@@ -1,6 +1,6 @@
 export function createOutput({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
- let sessions=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
+ let sessions=[],handoffs=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
  const p=()=>getProfile(),allowed=()=>p()?.active&&['director','manager'].includes(p().role);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
  function view(){
@@ -14,14 +14,20 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
    '<label>Presenter / anchor<input id="tv-presenter-name" maxlength="80" value="'+escVal(presenterName)+'" placeholder="Presenter name"></label>'+
    '<label>News ticker<input id="tv-ticker" maxlength="240" value="'+escVal(ticker)+'" placeholder="Headlines or programme updates"></label>'+
    '<p>These graphics are applied when you start the TV public output. Stop and restart to apply changes to an already-running output.</p></article>'+
-   (!loaded?'<p>Loading output status…</p>':ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+escVal(name(id))+'</h2><p>Status: <strong>'+(active?'OUTPUT LIVE':'STOPPED')+'</strong></p><p>'+(id==='mega_prime_tv'?'TV programme composition with presenter graphics and news ticker.':'Audio-only programme output.')+'</p><button class="output-action" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'>'+(busy===id?'Please wait…':active?'Stop public output':'Start public output')+'</button></article>';}).join(''))+
+   (!loaded?'<p>Loading output status…</p>':'<button id="refresh-live-oversight">Refresh live oversight</button><div class="cards">'+ids.map(id=>{const h=handoffs.find(x=>x.station===id);return '<article><h3>'+escVal(name(id))+' · Programme handover</h3>'+(h?'<p>'+escVal(h.programme_title)+' — '+escVal(h.presenter_name||'Presenter not specified')+'</p><p>'+escVal(h.handover_note||'No handover note')+'</p><small>'+escVal(new Date(h.handed_over_at).toLocaleString())+'</small>':'<p>No handover recorded yet.</p>')+'</article>';}).join('')+'</div>'+ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+escVal(name(id))+'</h2><p>Status: <strong>'+(active?'OUTPUT LIVE':'STOPPED')+'</strong></p><p>'+(id==='mega_prime_tv'?'TV programme composition with presenter graphics and news ticker.':'Audio-only programme output.')+'</p><button class="output-action" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'>'+(busy===id?'Please wait…':active?'Stop public output':'Start public output')+'</button></article>';}).join(''))+
    '<p><strong>Security:</strong> Stream keys remain in server-side secrets. Never paste them into this page.</p>';
  }
  async function load(){
   if(!allowed()||!getDb())return;
-  const who=p().id,{data,error}=await getDb().from('station_output_sessions').select('station,status,egress_id,started_at').order('started_at',{ascending:false});
+  const who=p().id;
+  const [outputResult,handoverResult]=await Promise.all([
+   getDb().from('station_output_sessions').select('station,status,egress_id,started_at').order('started_at',{ascending:false}),
+   getDb().from('station_programme_handoffs').select('station,presenter_name,handover_note,handed_over_at,station_programmes(title)').order('handed_over_at',{ascending:false}).limit(30)
+  ]);
   if(owner!==who)return;
-  if(error){notice='Output status unavailable. Apply the station output migration first.';sessions=[];}else sessions=data||[];
+  if(outputResult.error){notice='Output status unavailable. Apply the station output migration first.';sessions=[];}else sessions=outputResult.data||[];
+  const hd=handoverResult.error?[]:(handoverResult.data||[]);
+  handoffs=hd.map(x=>({...x,programme_title:x.station_programmes?.title||'Programme'})).filter((x,i,a)=>a.findIndex(y=>y.station===x.station)===i);
   loaded=true;refresh();
  }
  async function bind(){
@@ -29,6 +35,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
   if(owner!==p().id){owner=p().id;loaded=false;sessions=[];}
   if(!loaded){await load();return;}
   const el=s=>document.querySelector(s);
+  el('#refresh-live-oversight')?.addEventListener('click',()=>load());
   el('#tv-layout')?.addEventListener('change',e=>tvLayout=e.target.value);
   el('#tv-lower-third')?.addEventListener('input',e=>lowerThird=e.target.value.slice(0,120));
   el('#tv-programme-title')?.addEventListener('input',e=>programmeTitle=e.target.value.slice(0,100));
