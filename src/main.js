@@ -133,7 +133,7 @@ function render() {
  } else content='<p>Page not found.</p>';
  root.innerHTML=header()+`<main>${message?`<p role="alert" class="notice">${esc(message)}</p>`:''}${content}</main><footer>The Prime Society · Radio · Television · Entertainment</footer>`;
  if((route==='manage' || (route.startsWith('manage/')&&!route.startsWith('manage/programmes'))) && management()) admin.bind(route);
- if((route==='manage/programmes' || route.startsWith('manage/programmes/')) && management()) schedule.bind(route.replace(/^manage\\/programmes/, 'schedule'),true);
+ if((route==='manage/programmes' || route.startsWith('manage/programmes/')) && management()) schedule.bind(route.replace(/^manage\/programmes/, 'schedule'),true);
  if(route==='newsroom'||route.startsWith('newsroom/')) newsroom.bind(route);
  if(route==='library'||route.startsWith('library/')) library.bind(route);
  studio.bind(route);
