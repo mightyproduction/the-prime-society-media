@@ -9,7 +9,8 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const canBroadcast=()=>roles().includes('broadcaster'),canReport=()=>roles().includes('reporter');
  const assigned=id=>manager()||(p()?.stations||[]).includes(id);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
- const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';\n async function responseError(error,data,fallback='Request failed.'){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||fallback;}
+ const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';
+ async function responseError(error,data,fallback='Request failed.'){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||fallback;}
  async function programmeOptions(station,selectId,titleId,presenterId){
   const select=document.querySelector('#'+selectId);if(!select)return;
   const {data,error}=await getDb().from('station_programmes').select('id,title,presenter,starts_at,ends_at').eq('station',station).eq('published',true).order('starts_at',{ascending:true}).limit(40);
