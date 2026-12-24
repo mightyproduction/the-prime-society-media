@@ -25,7 +25,7 @@ export function createStaff({getDb,getProfile,esc,refresh}) {
  function bind(part){
   if(!allowed())return;
   const db=getDb();
-  if(!loaded&&!loading){loading=true;db.from('profiles').select('id,full_name,role,additional_roles,stations,active').order('full_name').then(({data,error})=>{loading=false;loaded=true;rows=data||[];notice=error?error.message:'';refresh();});}
+  if(!loaded&&!loading){loading=true;db.from('profiles').select('id,full_name,role,additional_roles,stations,active,photo_url,biography').order('full_name').then(({data,error})=>{loading=false;loaded=true;rows=data||[];notice=error?error.message:'';refresh();});}
   const f=document.querySelector('#staff-edit');if(!f)return;
   f.onsubmit=async e=>{e.preventDefault();if(!allowed())return;const d=new FormData(f),isNew=part[2]==='new';const payload={action:isNew?'create':'update',full_name:String(d.get('full_name')||'').trim(),stations:d.getAll('stations'),additional_roles:d.getAll('additional_roles'),photo_url:String(d.get('photo_url')||'').trim(),biography:String(d.get('biography')||'').trim()};
    if(isNew){payload.email=d.get('email');payload.password=d.get('password');payload.role=d.get('role');if(!payload.stations.length){notice='Select at least one station for this staff account.';refresh();return;}if(String(payload.password||'').length<12){notice='Use a temporary password with at least 12 characters.';refresh();return;}}else{payload.id=part[2];const p=rows.find(x=>x.id===part[2]);if(p&&!['director','manager'].includes(p.role))payload.active=d.has('active');}
