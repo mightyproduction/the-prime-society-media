@@ -15,7 +15,8 @@ export function createStudio({getDb,getProfile,esc,refresh,getStations}){
   let out='<p><a href="#portal">Staff portal</a> · <a href="#studio">Studio</a></p>'+msg()+'<h1>Broadcaster Studio</h1>';
   if(!id)return out+stations().map(s=>'<article><h2>'+esc(name(s))+'</h2>'+link('studio/'+s,'Open studio')+'</article>').join('');
   if(!stations().includes(id))return out+'<p>Station access denied.</p>';
-  out+='<h2>'+esc(name(id))+'</h2><p>'+link('production/'+(id==='mega_prime_tv'?'tv':'radio/'+id),id==='mega_prime_tv'?'Open Quick TV Studio':'Open Quick Radio Studio')+' '+link('studio-room/'+id,'Private broadcaster room')+' '+link('schedule','Programme guide / rundown')+'</p><article><h3>Live production</h3><p>Use the Quick Studio above to connect your microphone or camera and start the real public station output. This workspace is for approved media and your personal playlists; it does not change ON AIR status.</p></article>';\n  if(!loaded)return out+'<p>Loading playlists and approved media…</p>';
+  out+='<h2>'+esc(name(id))+'</h2><p>'+link('production/'+(id==='mega_prime_tv'?'tv':'radio/'+id),id==='mega_prime_tv'?'Open Quick TV Studio':'Open Quick Radio Studio')+' '+link('studio-room/'+id,'Private broadcaster room')+' '+link('schedule','Programme guide / rundown')+'</p><article><h3>Live production</h3><p>Use the Quick Studio above to connect your microphone or camera and start the real public station output. This workspace is for approved media and your personal playlists; it does not change ON AIR status.</p></article>';
+  if(!loaded)return out+'<p>Loading playlists and approved media…</p>';
   const own=lists.filter(x=>x.station===id);
   out+='<article><h3>My playlists</h3><form id="playlist-new"><label>Playlist name<input name="name" required maxlength="100"></label><button>Create playlist</button></form>'+own.map(x=>'<div><strong>'+esc(x.playlist_name)+'</strong> <button class="load-list" data-id="'+esc(x.id)+'">Load</button><form class="save-list" data-id="'+esc(x.id)+'"><button>Save current queue to playlist</button></form></div>').join('')+'</article>';
   out+='<article><h3>Approved station media</h3>'+media.filter(x=>x.station===id&&x.is_published).map(x=>'<p>'+esc(x.title)+' <button class="add-track" data-id="'+esc(x.id)+'">Add to queue</button></p>').join('')+'</article>';
@@ -25,7 +26,7 @@ export function createStudio({getDb,getProfile,esc,refresh,getStations}){
  function bind(route){
   const id=route.startsWith('studio/')?route.split('/')[1]:'';
   if(!allowed()||!stations().includes(id)){
-   if(station){epoch++;release();station='';queue=[];loaded=false;loading=false;owner='';notice='';transmission=null;streamUrl='';}return;
+   if(station){epoch++;release();station='';queue=[];loaded=false;loading=false;owner='';notice='';}return;
   }
   const db=getDb();
   if(owner!==p().id||station!==id){epoch++;release();owner=p().id;station=id;queue=[];lists=[];media=[];loaded=false;loading=false;notice='';}
