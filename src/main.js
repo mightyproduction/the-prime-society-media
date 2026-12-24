@@ -66,11 +66,26 @@ function mountPublicPlayer(stationId){
   tvStage.append(grid,bug,programme,lower,ticker);holder.replaceChildren(tvStage);
   return tvStage;
  }
+ function updateTvStageGraphics(){
+  if(!tvStage)return;
+  const programme=tvStage.querySelector('.tv-programme-overlay');
+  if(programme){
+   programme.replaceChildren();
+   const title=document.createElement('strong');title.textContent=metadata.programme_title||'';
+   const presenter=document.createElement('span');presenter.textContent=metadata.presenter_name?'PRESENTED BY '+metadata.presenter_name.toUpperCase():'';
+   programme.append(title,presenter);
+   programme.style.display=(metadata.programme_title||metadata.presenter_name)?'block':'none';
+  }
+  const lower=tvStage.querySelector('.tv-lower-third');
+  if(lower){lower.replaceChildren();if(metadata.lower_third){const tag=document.createElement('small');tag.textContent='LIVE FROM';const place=document.createElement('strong');place.textContent=metadata.lower_third;lower.append(tag,place);}lower.style.display=metadata.lower_third?'flex':'none';}
+  const ticker=tvStage.querySelector('.tv-news-ticker');
+  if(ticker){ticker.replaceChildren();if(metadata.ticker){const tag=document.createElement('strong');tag.textContent='NEWS UPDATE';const text=document.createElement('span');text.textContent=metadata.ticker;ticker.append(tag,text);}ticker.style.display=metadata.ticker?'flex':'none';}
+ }
  const refreshPlayer=async()=>{
   if(route!=='station/'+stationId||request!==publicStationRequest)return;
   const status=document.querySelector('#stream-status'),holder=document.querySelector('#player');
   if(!status||!holder||!db)return;
-  const {data,error}=await db.from('station_transmissions').select('id,status').eq('station',stationId).eq('status','on_air').order('started_at',{ascending:false}).limit(1).maybeSingle();
+  const {data,error}=await db.from('station_transmissions').select('id,status,tv_layout,lower_third,programme_title,presenter_name,ticker').eq('station',stationId).eq('status','on_air').order('started_at',{ascending:false}).limit(1).maybeSingle();
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
   if(error){status.textContent='Live status is temporarily unavailable.';return;}
   if(!data){
@@ -78,7 +93,10 @@ function mountPublicPlayer(stationId){
    const old=publicLiveRoom;publicLiveRoom=null;if(old)old.disconnect().catch(()=>{});
    holder.replaceChildren();tvStage=null;trackCount=0;return;
   }
-  if(publicLiveRoom){status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Waiting for the live programme media…');return;}
+  if(publicLiveRoom){
+   if(isTv){metadata={tv_layout:data.tv_layout||'studio-grid',lower_third:data.lower_third||'',programme_title:data.programme_title||'',presenter_name:data.presenter_name||'',ticker:data.ticker||''};updateTvStageGraphics();}
+   status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Waiting for the live programme media…');return;
+  }
   status.textContent='ON AIR · Checking live programme media…';
   const {data:access,error:accessError}=await db.functions.invoke('station-live-token',{body:{station:stationId,mode:'listener'}});
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
