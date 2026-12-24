@@ -8,6 +8,7 @@ import { createManagement } from './management.js';
 import './management.css';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
+import Hls from 'hls.js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -19,6 +20,39 @@ const stations = [
   {station:'mega_prime_tv', station_name:'Mega Prime TV', description:'Fresh Eyes on Every News'}
 ];
 let session = null, profile = null, settings = [], message = '', route = location.hash.slice(1) || 'home';
+let publicHls = null, publicStationTimer = null, publicStationRequest = 0;
+function stopPublicPlayer(){ if(publicStationTimer){clearInterval(publicStationTimer);publicStationTimer=null;} if(publicHls){publicHls.destroy();publicHls=null;} publicStationRequest++; }
+function mountPublicPlayer(stationId){
+ const request=++publicStationRequest;
+ const refreshPlayer=async()=>{
+  if(route!=='station/'+stationId||request!==publicStationRequest)return;
+  const status=document.querySelector('#stream-status'),holder=document.querySelector('#player');
+  if(!status||!holder||!db)return;
+  const {data,error}=await db.from('station_transmissions').select('status,stream_url,started_at').eq('station',stationId).eq('status','on_air').maybeSingle();
+  if(request!==publicStationRequest||route!=='station/'+stationId)return;
+  if(error){status.textContent='Live status is temporarily unavailable.';return;}
+  if(!data){status.textContent='OFF AIR · This station is not broadcasting at the moment.';if(publicHls){publicHls.destroy();publicHls=null;}holder.replaceChildren();return;}
+  const source=data.stream_url||settings.find(x=>x.station===stationId)?.stream_url;
+  if(!source){status.textContent='ON AIR · The public player is being configured.';return;}
+  let parsed;try{parsed=new URL(source);if(!['https:','http:'].includes(parsed.protocol))throw new Error();}catch{status.textContent='ON AIR · The configured stream address is invalid.';return;}
+  status.textContent='ON AIR · '+(stationId==='mega_prime_tv'?'Watch the live television stream.':'Listen to the live radio stream.');
+  const existing=holder.querySelector('audio,video');
+  if(existing&&existing.dataset.streamUrl===parsed.href)return;
+  if(publicHls){publicHls.destroy();publicHls=null;}
+  const media=document.createElement(stationId==='mega_prime_tv'?'video':'audio');
+  media.controls=true;media.preload='none';media.autoplay=false;media.src=parsed.href;media.dataset.streamUrl=parsed.href;
+  if(stationId==='mega_prime_tv'){media.playsInline=true;media.setAttribute('playsinline','');media.style.width='100%';}
+  holder.replaceChildren(media);
+  if(parsed.pathname.toLowerCase().endsWith('.m3u8')&&!media.canPlayType('application/vnd.apple.mpegurl')){
+   if(Hls.isSupported()){
+    publicHls=new Hls({enableWorker:true,lowLatencyMode:true});
+    publicHls.loadSource(parsed.href);publicHls.attachMedia(media);
+    publicHls.on(Hls.Events.ERROR,(_event,data)=>{if(data.fatal){status.textContent='ON AIR · Player reconnecting. Press play again shortly.';publicHls?.startLoad();}});
+   }else status.textContent='ON AIR · This browser cannot play the configured HLS stream.';
+  }
+ };
+ refreshPlayer();publicStationTimer=setInterval(refreshPlayer,15000);
+}
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roles = () => profile ? [profile.role, ...(profile.additional_roles || [])] : [];
 const management = () => profile?.active && ['director','manager'].includes(profile.role);
@@ -34,6 +68,7 @@ const production=createProduction({getDb:()=>db,getProfile:()=>profile,esc,refre
 const output=createOutput({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 let publicPages=[];
 function render() {
+ stopPublicPlayer();
  let content='';
  if(route==='home' || route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>${route==='home'?'Radio. Television. Entertainment.':'Our stations'}</h1><p>Explore our radio and television stations.</p></section>${stationCards()}`;
  else if(route.startsWith('station/')) {
@@ -71,7 +106,7 @@ function render() {
  const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
- if(route.startsWith('station/')) {const id=route.split('/')[1],s=settings.find(x=>x.station===id);if(s&&db){db.from('station_transmissions').select('status,stream_url').eq('station',id).eq('status','on_air').maybeSingle().then(({data,error})=>{if(route!=='station/'+id)return;const status=document.querySelector('#stream-status'),holder=document.querySelector('#player');if(!status||!holder)return;if(error){status.textContent='Transmission status unavailable. Apply the station transmission migration.';return;}if(!data){status.textContent='OFF AIR';return;}const src=data.stream_url||s.stream_url;if(!src){status.textContent='ON AIR status is set, but no playable stream URL is configured.';return;}try{const u=new URL(src);if(!['https:','http:'].includes(u.protocol))throw new Error();const media=document.createElement(id==='mega_prime_tv'?'video':'audio');media.controls=true;media.autoplay=false;media.src=u.href;if(id==='mega_prime_tv')media.playsInline=true;holder.replaceChildren(media);status.textContent='ON AIR · Press play to listen or watch.';}catch{status.textContent='ON AIR, but the configured stream URL is invalid.';}});}}
+ if(route.startsWith('station/')) {const id=route.split('/')[1];if(stations.some(s=>s.station===id)&&db)mountPublicPlayer(id);}
 }
 async function loadSession(){if(!db)return;const {data}=await db.auth.getSession();session=data.session;profile=null;if(session){const {data:p,error}=await db.from('profiles').select('id,full_name,role,additional_roles,stations,active').eq('id',session.user.id).maybeSingle();if(error)message='Could not load staff profile.';else profile=p;}}
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'home';message='';render();});

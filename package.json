@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
-    "livekit-client": "^2.15.0"
+    "livekit-client": "^2.15.0",
+    "hls.js": "^1.6.15"
   },
   "devDependencies": {
     "vite": "^6.1.0"
