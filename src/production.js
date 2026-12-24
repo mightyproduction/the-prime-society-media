@@ -2,7 +2,7 @@ import { Room, RoomEvent, Track } from 'livekit-client';
 
 export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
- let room=null,activeMode='',mic=null,camera=null,audioCtx=null,micGain=null,musicGain=null,musicEl=null,notice='',sessions=[],sessionsLoaded=false,monitorLoaded=false;
+ let room=null,activeMode='',mic=null,camera=null,audioCtx=null,micGain=null,micSource=null,musicGain=null,musicSource=null,musicEl=null,notice='',sessions=[],sessionsLoaded=false,monitorLoaded=false;
  const previews=new Map();
  const p=()=>getProfile(),roles=()=>p()?.active?[p().role,...(p().additional_roles||[])]:[];
  const manager=()=>roles().some(x=>['director','manager'].includes(x));
@@ -16,7 +16,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   if(error){select.replaceChildren(new Option('Schedule unavailable',''));return;}
   select.replaceChildren(new Option('Choose a published programme',''));
   (data||[]).forEach(item=>{const o=new Option(item.title+' · '+new Date(item.starts_at).toLocaleString(),item.id);o.dataset.title=item.title;o.dataset.presenter=item.presenter||'';select.add(o);});
-  select.addEventListener('change',()=>{const o=select.selectedOptions[0],t=document.querySelector('#'+titleId),p=document.querySelector('#'+presenterId);if(o?.dataset.title){if(t)t.value=o.dataset.title;if(p)p.value=o.dataset.presenter;}});
+  select.addEventListener('change',()=>{const o=select.selectedOptions[0],t=titleId?document.querySelector('#'+titleId):null,p=presenterId?document.querySelector('#'+presenterId):null;if(o?.dataset.title){if(t)t.value=o.dataset.title;if(p)p.value=o.dataset.presenter;}});
  }
  async function handover(station,selectId,presenterId,noteId,statusId){
   const selected=document.querySelector('#'+selectId)?.selectedOptions?.[0],profile=p();
@@ -27,7 +27,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   notice='Programme handover recorded without stopping the station output.';refresh();
  }
  function stopRoom(){const r=room;room=null;if(r)r.disconnect().catch(()=>{});}
- function stopMedia(){if(mic)mic.getTracks().forEach(t=>t.stop());if(camera)camera.getTracks().forEach(t=>t.stop());mic=camera=null;if(audioCtx)audioCtx.close().catch(()=>{});audioCtx=null;micGain=musicGain=null;if(musicEl){musicEl.pause();musicEl=null;}}
+ function stopMedia(){if(mic)mic.getTracks().forEach(t=>t.stop());if(camera)camera.getTracks().forEach(t=>t.stop());mic=camera=null;if(micSource){micSource.disconnect();micSource=null;}if(micGain){micGain.disconnect();micGain=null;}if(musicGain)musicGain.disconnect();if(musicEl)musicEl.pause();if(audioCtx)audioCtx.suspend().catch(()=>{});}
  function stopPreviews(){for(const r of previews.values())r.disconnect().catch(()=>{});previews.clear();document.querySelectorAll('[data-reporter-preview]').forEach(el=>{el.pause?.();el.srcObject=null;el.remove();});}
  function stop(){stopRoom();stopMedia();stopPreviews();}
  async function getLiveToken(action,sessionId){
@@ -47,7 +47,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   let out='<p><a href="#portal">Staff portal</a></p>'+msg();
   if(mode==='radio'&&canBroadcast()){
    const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));if(!sid||sid==='mega_prime_tv'||!assigned(sid))return out+'<h1>Access denied</h1>';
-   return out+'<h1>Quick Radio Studio</h1><h2>'+esc(name(sid))+'</h2><article><h3>Programme handover</h3><p>Choose the programme and presenter taking over. This records the changeover without stopping station output.</p><label>Programme<select id="radio-programme"><option value="">Loading published programmes…</option></select></label><label>Incoming presenter<input id="radio-handover-presenter" maxlength="80"></label><label>Handover note<input id="radio-handover-note" maxlength="240" placeholder="Optional"></label><button id="radio-handover">Record handover (keep output live)</button><p id="radio-handover-status" role="status"></p></article><article><p>Microphone and music have independent manual levels; there is no automatic ducking.</p><label>Microphone<input id="radio-mic" type="range" min="0" max="100" value="80"></label><label>Music<input id="radio-music" type="range" min="0" max="100" value="60"></label><button id="radio-start">Connect and publish programme mix</button> <button id="radio-stop">Stop programme mix</button><p id="radio-state">Not connected.</p></article><article><h3>Public radio output</h3><p id="radio-output-status" role="status">Checking public output…</p><button id="radio-public-start">Start public radio output</button> <button id="radio-public-stop">Stop public radio output</button><p>Start the public stream after the programme mix is connected. This makes the station production room available to listeners on The Prime Society website.</p></article><article><h3>Music source</h3><input id="radio-file" type="file" accept="audio/*"><audio id="radio-audio" controls></audio></article>';
+   return out+'<h1>Quick Radio Studio</h1><h2>'+esc(name(sid))+'</h2><article><h3>Programme handover</h3><p>Choose the programme and presenter taking over. This records the changeover without stopping station output.</p><label>Programme<select id="radio-programme"><option value="">Loading published programmes…</option></select></label><label>Incoming presenter<input id="radio-handover-presenter" maxlength="80"></label><label>Handover note<input id="radio-handover-note" maxlength="240" placeholder="Optional"></label><button id="radio-handover">Record handover (keep output live)</button><p id="radio-handover-status" role="status"></p></article><article><p>Microphone and music have independent manual levels; there is no automatic ducking.</p><label>Microphone<input id="radio-mic" type="range" min="0" max="100" value="80"></label><label>Music<input id="radio-music" type="range" min="0" max="100" value="60"></label><button id="radio-start">Connect and publish programme mix</button> <button id="radio-stop">Stop programme mix</button><p id="radio-state">Not connected.</p></article><article><h3>Public radio output</h3><p id="radio-output-status" role="status">Checking public output…</p><button id="radio-public-start">Start public radio output</button> <button id="radio-public-stop">Stop public radio output</button><p>Start the public stream after the programme mix is connected. This makes the station production room available to listeners on The Prime Society website.</p></article><article><h3>Music source</h3><label>Approved station library<select id="radio-library-media"><option value="">Loading approved media…</option></select></label><p>Or choose an audio file from this device:</p><input id="radio-file" type="file" accept="audio/*"><audio id="radio-audio" controls></audio></article>';
   }
   if(mode==='tv'&&(canBroadcast()||manager())){
    if(!assigned('mega_prime_tv'))return out+'<h1>Access denied</h1>';
@@ -71,7 +71,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   if(!db)return;
   if(mode==='radio'){
    const radioStation=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
-   programmeOptions(radioStation,'radio-programme','radio-handover-presenter','radio-handover-presenter');
+   programmeOptions(radioStation,'radio-programme',null,null);\n    mediaOptions(radioStation,'radio-library-media');
    document.querySelector('#radio-handover')?.addEventListener('click',()=>handover(radioStation,'radio-programme','radio-handover-presenter','radio-handover-note','radio-handover-status'));
    const outputStatus=document.querySelector('#radio-output-status');
    const outputButtons=[document.querySelector('#radio-public-start'),document.querySelector('#radio-public-stop')].filter(Boolean);
@@ -107,7 +107,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    document.querySelector('#radio-mic')?.addEventListener('input',e=>{if(micGain)micGain.gain.value=Number(e.target.value)/100;});
    document.querySelector('#radio-music')?.addEventListener('input',e=>{if(musicGain)musicGain.gain.value=Number(e.target.value)/100;});
    const stopButton=document.querySelector('#radio-stop');if(stopButton)stopButton.onclick=()=>{stop();const el=document.querySelector('#radio-state');if(el)el.textContent='Programme mix stopped.';};
-   document.querySelector('#radio-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],a=document.querySelector('#radio-audio');if(f&&a){a.src=URL.createObjectURL(f);a.load();}});
+   document.querySelector('#radio-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],a=document.querySelector('#radio-audio');if(f&&a){a.src=URL.createObjectURL(f);a.load();if(musicGain)a.play().catch(()=>{});}});\n    document.querySelector('#radio-library-media')?.addEventListener('change',async e=>{const option=e.target.selectedOptions[0],a=document.querySelector('#radio-audio');if(!option?.value||!a)return;try{const {data,error}=await db.storage.from('station-media').createSignedUrl(option.dataset.fileUrl,3600);if(error)throw error;a.src=data.signedUrl;a.load();if(musicGain)await a.play().catch(()=>{});}catch(err){notice=err.message||'Could not load approved station audio.';refresh();}});
   }
   if(mode==='tv'){
    programmeOptions('mega_prime_tv','tv-programme','tv-live-title','tv-live-presenter');
