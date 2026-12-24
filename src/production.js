@@ -153,7 +153,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
       if(playlistMessage)playlistMessage.textContent='Uploading '+file.name+'…';
       const storage=db.storage.from('station-media');
-      const uploaded=await uploadStationFile(db,path,file,file.type||'audio/mpeg',percent=>{if(directMessage)directMessage.textContent='Uploading '+file.name+'… '+percent+'%';});
+      const uploaded=await uploadStationFile(db,path,file,file.type||'audio/mpeg',percent=>{if(playlistMessage)playlistMessage.textContent='Uploading '+file.name+'… '+percent+'%';});
       if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
       const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id,title,file_url').single();
       if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
@@ -177,7 +177,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
       if(!file.type?.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
       if(directMessage)directMessage.textContent='Uploading '+file.name+' to the station library…';
-      const storage=db.storage.from('station-media'),uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg',cacheControl:'3600',upsert:false});
+      const storage=db.storage.from('station-media'),uploaded=await uploadStationFile(db,path,file,file.type||'audio/mpeg',percent=>{if(directMessage)directMessage.textContent='Uploading '+file.name+'… '+percent+'%';});
       if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
       const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id,title').single();
       if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
@@ -391,7 +391,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
       const uuid=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+uuid+'/'+safe;
       const contentType=file.type||(ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4');
       if(tvLibraryMessage)tvLibraryMessage.textContent='Uploading '+file.name+' to the TV library…';
-      const storage=db.storage.from('station-media'),uploaded=await storage.upload(path,file,{contentType,cacheControl:'3600',upsert:false});
+      const storage=db.storage.from('station-media'),uploaded=await uploadStationFile(db,path,file,contentType,percent=>{if(tvLibraryMessage)tvLibraryMessage.textContent='Uploading '+file.name+'… '+percent+'%';});
       if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
       const saved=await db.from('media_library').insert({station:tvStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'video',file_url:path,is_published:false}).select('id,title').single();
       if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
@@ -408,7 +408,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     for(const file of files){
      if(file.type&&!file.type.startsWith('video/')){fail.push(file.name+' is not video');continue;}
      const path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-     const storage=db.storage.from('station-media'),up=await storage.upload(path,file,{contentType:file.type||'video/mp4'});
+     const storage=db.storage.from('station-media'),up=await uploadStationFile(db,path,file,file.type||'video/mp4',percent=>say('Uploading '+file.name+'… '+percent+'%'));
      if(up.error){fail.push(up.error.message);continue;}
      const saved=await db.from('media_library').insert({station:tvStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'video',file_url:path,is_published:false}).select('id').single();
      if(saved.error){await storage.remove([path]);fail.push(saved.error.message);continue;}items.push(saved.data.id);done++;
