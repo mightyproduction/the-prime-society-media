@@ -93,13 +93,15 @@ function mountPublicPlayer(stationId){
    const element=track.attach();
    element.dataset.liveStationTrack='true';
    if(track.kind===Track.Kind.Video){
-    element.autoplay=true;element.playsInline=true;element.controls=false;element.muted=true;
-    element.style.width='100%';element.style.height='100%';element.style.objectFit='cover';
-    const tile=document.createElement('div');tile.className='tv-video-tile';
-    tile.dataset.reporter=String(participant?.identity||'').startsWith('reporter-')?'true':'false';
-    const label=document.createElement('span');label.textContent=tile.dataset.reporter==='true'?'LIVE REPORTER':(participant?.name||'STUDIO CAMERA');
-    tile.append(label,element);
-    const stage=createTvStage(holder);stage.querySelector('.tv-video-grid').append(tile);arrangeTv();
+     element.autoplay=true;element.playsInline=true;element.controls=false;element.muted=true;
+     element.style.width='100%';element.style.height='100%';element.style.objectFit='cover';
+     if(isTv){
+      const tile=document.createElement('div');tile.className='tv-video-tile';
+      tile.dataset.reporter=String(participant?.identity||'').startsWith('reporter-')?'true':'false';
+      const label=document.createElement('span');label.textContent=tile.dataset.reporter==='true'?'LIVE REPORTER':(participant?.name||'STUDIO CAMERA');
+      tile.append(label,element);
+      const stage=createTvStage(holder);stage.querySelector('.tv-video-grid').append(tile);arrangeTv();
+     }else{element.className='reporter-video';holder.append(element);}
    }else{
     element.autoplay=true;element.controls=!isTv;element.style.width='100%';
     if(isTv)element.style.display='none';
@@ -109,12 +111,12 @@ function mountPublicPlayer(stationId){
   });
   room.on(RoomEvent.TrackUnsubscribed,track=>{
    trackCount=Math.max(0,trackCount-1);
-   track.detach().forEach(el=>{el.pause?.();el.srcObject=null;el.remove();});
+    track.detach().forEach(el=>{el.pause?.();el.srcObject=null;el.closest?.('.tv-video-tile')?.remove();el.remove();});
    if(tvStage)arrangeTv();
    if(!trackCount&&status)status.textContent='ON AIR · Waiting for live programme media…';
   });
   room.on(RoomEvent.Disconnected,()=>{
-   if(publicLiveRoom===room){publicLiveRoom=null;trackCount=0;if(status)status.textContent='Live connection lost. Reconnecting…';}
+    if(publicLiveRoom===room){publicLiveRoom=null;trackCount=0;holder.replaceChildren();tvStage=null;if(status)status.textContent='Live connection lost. Reconnecting…';}
   });
   try{
    await room.connect(access.url,access.token);
