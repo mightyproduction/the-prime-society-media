@@ -30,6 +30,7 @@ function stopPublicPlayer(){
  publicStationRequest++;
 }
 function mountPublicPlayer(stationId){
+ stopPublicPlayer();
  const request=++publicStationRequest;
  let tvStage=null,metadata={},trackCount=0;
  const isTv=stationId==='mega_prime_tv';
@@ -124,7 +125,7 @@ function mountPublicPlayer(stationId){
   });
   try{
    await room.connect(access.url,access.token);
-   if(request!==publicStationRequest||route!=='station/'+stationId){await room.disconnect();return;}
+   if(request!==publicStationRequest){await room.disconnect();return;}
    publicLiveRoom=room;
    status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Connected; waiting for live programme media…');
   }catch(error){
@@ -151,7 +152,6 @@ const output=createOutput({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>r
 const schedule=createSchedule({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 let publicPages=[],publicNews=[],publicPresenters=[],publicNewsLoaded=false,publicNewsLoading=false,publicPresentersLoaded=false,publicPresentersLoading=false;
 function render() {
- stopPublicPlayer();
  let content='';
   if(route==='home') {const home=publicPages.find(x=>x.slug==='home');const heading=home?.content?.heading||'Every voice. Every story. One society.';const intro=home?.content?.body||'Discover trusted news, engaging radio and television, and the people bringing every story to life.';content=`<section class="hero hero-home"><div class="eyebrow">THE PRIME SOCIETY · RADIO · TELEVISION · ENTERTAINMENT</div><h1>${esc(heading).replace(/\n/g,'<br>')}</h1><p>${esc(intro)}</p><div class="hero-actions"><a class="action" href="#stations">Explore our stations</a><a class="secondary-action" href="#page/news">Latest news</a></div></section><section class="station-section"><div class="section-heading"><div class="eyebrow">TUNE IN · WATCH LIVE</div><h2>Our stations</h2><p>Choose the station you want to explore.</p></div>${stationCards()}</section>`;}
   else if(route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>Our stations</h1><p>Radio and television, brought together in one place.</p></section>${stationCards()}`;
@@ -232,4 +232,4 @@ function render() {
 async function loadSession(){if(!db)return;const {data}=await db.auth.getSession();session=data.session;profile=null;if(session){const {data:p,error}=await db.from('profiles').select('id,full_name,role,additional_roles,stations,active').eq('id',session.user.id).maybeSingle();if(error)message='Could not load staff profile.';else profile=p;}}
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'home';if(route==='page/news')publicNewsLoaded=false;if(route==='page/presenters')publicPresentersLoaded=false;message='';render();});
 render();
-if(db){await loadSession();const {data,error}=await db.from('station_settings').select('*');if(!error && data)settings=data;const pages=await db.from('website_pages').select('slug,title,content').eq('published',true).order('title');publicPages=pages.data||[];render();db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){production.stop();studioRoom.stop();studio.stop();session=null;profile=null;render();}else if(event==='SIGNED_IN'){setTimeout(async()=>{await loadSession();render();},0);}});}
+if(db){await loadSession();const {data,error}=await db.from('station_settings').select('*');if(!error && data)settings=data;const pages=await db.from('website_pages').select('slug,title,content').eq('published',true).order('title');publicPages=pages.data||[];render();db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){stopPublicPlayer();production.stop();studioRoom.stop();studio.stop();session=null;profile=null;render();}else if(event==='SIGNED_IN'){setTimeout(async()=>{await loadSession();render();},0);}});}
