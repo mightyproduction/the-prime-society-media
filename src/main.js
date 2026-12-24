@@ -1,3 +1,4 @@
+import { createStudioRoom } from './studio-room.js';
 import { createStudio } from './studio.js';
 import { createLibrary } from './library.js';
 import { createNewsroom } from './newsroom.js';
@@ -26,6 +27,7 @@ const admin = createManagement({getDb:()=>db,getProfile:()=>profile,esc,refresh:
 const newsroom=createNewsroom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 const library=createLibrary({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 const studio=createStudio({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
+const studioRoom=createStudioRoom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 let publicPages=[];
 function render() {
  let content='';
@@ -35,6 +37,8 @@ function render() {
   content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article><h2>Listen / Watch</h2><p id="stream-status">${s.is_live?'Station marked live.':'No live stream is currently available.'}</p><div id="player"></div></article>`:'<p>Station not found.</p>';
  } else if(route==='manage' || route.startsWith('manage/')) {
   content=management()?admin.view(route):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
+ } else if(route.startsWith('studio-room/')) {
+  content=studioRoom.view(route);
  } else if(route==='studio' || route.startsWith('studio/')) {
   content=studio.view(route);
  } else if(route==='library' || route.startsWith('library/')) {
@@ -53,6 +57,7 @@ function render() {
  if(route==='newsroom'||route.startsWith('newsroom/')) newsroom.bind(route);
  if(route==='library'||route.startsWith('library/')) library.bind(route);
  studio.bind(route);
+ studioRoom.bind(route);
  const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
