@@ -33,9 +33,9 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));if(!sid||sid==='mega_prime_tv'||!assigned(sid))return out+'<h1>Access denied</h1>';
    return out+'<h1>Quick Radio Studio</h1><h2>'+esc(name(sid))+'</h2><article><p>Microphone and music have independent manual levels; there is no automatic ducking.</p><label>Microphone<input id="radio-mic" type="range" min="0" max="100" value="80"></label><label>Music<input id="radio-music" type="range" min="0" max="100" value="60"></label><button id="radio-start">Connect and publish programme mix</button> <button id="radio-stop">Stop programme mix</button><p id="radio-state">Not connected.</p></article><article><h3>Music source</h3><input id="radio-file" type="file" accept="audio/*"><audio id="radio-audio" controls></audio></article>';
   }
-  if(mode==='tv'&&canBroadcast()){
+  if(mode==='tv'&&(canBroadcast()||manager())){
    if(!assigned('mega_prime_tv'))return out+'<h1>Access denied</h1>';
-   return out+'<h1>Quick TV Studio</h1><h2>'+esc(name('mega_prime_tv'))+'</h2><article><div id="camera-preview"></div><button id="tv-camera">Connect and publish camera</button> <button id="tv-stop">Stop camera transmission</button><p>Camera and microphone publish to the TV production room.</p></article><article><h3>Video upload preview</h3><input id="tv-file" type="file" accept="video/*"><video id="tv-upload-preview" controls playsinline style="max-width:100%"></video><p>Uploaded videos remain local previews and are not automatically inserted into the live programme.</p></article>';
+   return out+'<h1>Quick TV Studio</h1><h2>'+esc(name('mega_prime_tv'))+'</h2><article><div id="camera-preview"></div><button id="tv-camera">Connect and publish camera</button> <button id="tv-stop">Stop camera transmission</button><p>Camera and microphone publish to the TV production room.</p></article><article><h3>Public TV output</h3><p id="tv-output-status" role="status">Checking public output…</p><label>Camera arrangement<select id="tv-live-layout"><option value="studio-grid">Studio grid</option><option value="reporter-side-by-side">Reporter side-by-side</option><option value="reporter-full">Reporter full screen</option></select></label><label>Live location / lower-third<input id="tv-live-lower" maxlength="120" placeholder="e.g. Kakamega County"></label><label>Programme title<input id="tv-live-title" maxlength="100" placeholder="e.g. Prime Time News"></label><label>Presenter / anchor<input id="tv-live-presenter" maxlength="80" placeholder="Presenter name"></label><label>News ticker<input id="tv-live-ticker" maxlength="240" placeholder="Headlines or programme updates"></label><button id="tv-public-start">Start public TV output</button> <button id="tv-public-stop">Stop public TV output</button><p>Starting public output sends the TV studio room to the station's configured public stream. Changes to graphics apply when output starts.</p></article><article><h3>Video upload preview</h3><input id="tv-file" type="file" accept="video/*"><video id="tv-upload-preview" controls playsinline style="max-width:100%"></video><p>Uploaded videos remain local previews and are not automatically inserted into the live programme.</p></article>';
   }
   if(mode==='reporter'&&(canReport()||canBroadcast()||manager())){
    const rows=sessions.filter(x=>manager()||x.created_by===p().id||(canBroadcast()&&assigned(x.station)));
@@ -49,7 +49,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  }
  function bind(route){
   const [,mode,id]=route.split('/'),db=getDb();
-  const valid=['radio','tv','reporter','monitor'].includes(mode)&&((mode==='radio'||mode==='tv')&&canBroadcast()||(mode==='reporter'&&(canReport()||canBroadcast()||manager()))||(mode==='monitor'&&manager()));
+  const valid=['radio','tv','reporter','monitor'].includes(mode)&&((mode==='radio'&&canBroadcast())||(mode==='tv'&&(canBroadcast()||manager()))||(mode==='reporter'&&(canReport()||canBroadcast()||manager()))||(mode==='monitor'&&manager()));
   if(!valid){if(activeMode)stop();activeMode='';return;}
   if(activeMode!==mode){stop();activeMode=mode;}
   if(!db)return;
@@ -72,6 +72,25 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    document.querySelector('#radio-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],a=document.querySelector('#radio-audio');if(f&&a){a.src=URL.createObjectURL(f);a.load();}});
   }
   if(mode==='tv'){
+   const statusEl=document.querySelector('#tv-output-status');
+   const outputButtons=[document.querySelector('#tv-public-start'),document.querySelector('#tv-public-stop')].filter(Boolean);
+   const outputRequest=async(action)=>{
+    outputButtons.forEach(b=>b.disabled=true);
+    if(statusEl)statusEl.textContent=action==='start'?'Starting public TV output…':'Stopping public TV output…';
+    try{
+     const {data,error}=await db.functions.invoke('station-output-control',{body:{action,station:'mega_prime_tv',layout:document.querySelector('#tv-live-layout')?.value||'studio-grid',lower_third:document.querySelector('#tv-live-lower')?.value||'',programme_title:document.querySelector('#tv-live-title')?.value||'',presenter_name:document.querySelector('#tv-live-presenter')?.value||'',ticker:document.querySelector('#tv-live-ticker')?.value||''}});
+     if(error||data?.error)throw new Error(data?.error||error?.message||'Public TV output request failed.');
+     if(statusEl)statusEl.textContent=action==='start'?'ON AIR · Public TV output is running.':'OFF AIR · Public TV output has stopped.';
+    }catch(err){if(statusEl)statusEl.textContent=err.message||'Public TV output request failed.';}
+    finally{outputButtons.forEach(b=>b.disabled=false);}
+   };
+   if(statusEl)db.functions.invoke('station-output-control',{body:{action:'status',station:'mega_prime_tv'}}).then(({data,error})=>{
+    if(!statusEl)return;
+    if(error||data?.error)statusEl.textContent=data?.error||error?.message||'Output status unavailable.';
+    else statusEl.textContent=data.status==='active'?'ON AIR · Public TV output is running.':'OFF AIR · Public TV output is stopped.';
+   });
+   document.querySelector('#tv-public-start')?.addEventListener('click',()=>outputRequest('start'));
+   document.querySelector('#tv-public-stop')?.addEventListener('click',()=>outputRequest('stop'));
    const start=document.querySelector('#tv-camera');if(start)start.onclick=async()=>{
     start.disabled=true;try{stopRoom();stopMedia();const {data,error}=await db.functions.invoke('broadcaster-room-token',{body:{station:'mega_prime_tv'}});if(error||!data?.token)throw new Error(data?.error||'TV room service unavailable.');const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;camera=await navigator.mediaDevices.getUserMedia({video:true,audio:true});const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=camera;v.style.maxWidth='100%';document.querySelector('#camera-preview').replaceChildren(v);for(const t of camera.getTracks())await r.localParticipant.publishTrack(t,{name:t.kind==='video'?'programme-camera':'programme-audio',source:t.kind==='video'?Track.Source.Camera:Track.Source.Microphone});notice='TV camera and microphone are live in the production room.';refresh();}catch(e){stop();notice=e.message||'Camera/microphone unavailable.';refresh();}finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
    };

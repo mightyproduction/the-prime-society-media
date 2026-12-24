@@ -28,16 +28,20 @@ Deno.serve(async req=>{
   const {data:{user},error:authError}=await auth.auth.getUser(bearer);
   if(authError||!user)return reply(401,{error:'Your session is invalid. Sign in again.'});
   const body=await req.json(),station=body.station,action=body.action;
-  if(!stations.includes(station)||!['start','stop'].includes(action))return reply(400,{error:'Invalid station or action.'});
+  if(!stations.includes(station)||!['start','stop','status'].includes(action))return reply(400,{error:'Invalid station or action.'});
   const admin=createClient(supa,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:profile,error:profileError}=await admin.from('profiles').select('role,active').eq('id',user.id).maybeSingle();
-  if(profileError||!profile?.active||!['director','manager'].includes(profile.role))return reply(403,{error:'Director or Manager access required.'});
+  const {data:profile,error:profileError}=await admin.from('profiles').select('role,additional_roles,stations,active').eq('id',user.id).maybeSingle();
+  const roles=[profile?.role,...(profile?.additional_roles||[])];
+  const isManagement=roles.some(role=>['director','manager'].includes(role));
+  const isAssignedBroadcaster=roles.includes('broadcaster')&&(profile?.stations||[]).includes(station);
+  if(profileError||!profile?.active||(!isManagement&&!isAssignedBroadcaster))return reply(403,{error:'An active broadcaster assigned to this station, Director, or Manager access is required.'});
+  const {data:current,error:currentError}=await admin.from('station_output_sessions').select('*').eq('station',station).maybeSingle();
+  if(currentError)return reply(500,{error:'Output session table is unavailable. Apply the station output migration.'});
+  if(action==='status')return reply(200,{ok:true,status:current?.status==='active'?'active':'stopped'});
   const {data:settings,error:settingsError}=await admin.from('station_settings').select('stream_url').eq('station',station).maybeSingle();
   if(settingsError||!settings?.stream_url)return reply(400,{error:'Set the public listener HLS/HTTP URL in this station’s settings before going live.'});
   let playback:string;
   try{const u=new URL(settings.stream_url);if(!['https:','http:'].includes(u.protocol))throw new Error();playback=u.href;}catch{return reply(400,{error:'The public listener URL must be a valid HTTP or HTTPS URL.'});}
-  const {data:current,error:currentError}=await admin.from('station_output_sessions').select('*').eq('station',station).maybeSingle();
-  if(currentError)return reply(500,{error:'Output session table is unavailable. Apply the station output migration.'});
   const lkUrl=Deno.env.get('LIVEKIT_URL'),lkKey=Deno.env.get('LIVEKIT_API_KEY'),lkSecret=Deno.env.get('LIVEKIT_API_SECRET');
   if(!lkUrl||!lkKey||!lkSecret||!lkUrl.startsWith('wss://'))return reply(503,{error:'LiveKit server credentials are not configured.'});
   const envName=station==='mega_prime_radio'?'MEGA_PRIME_RADIO_RTMP_URL':station==='midul_pes_radio'?'MIDUL_PES_RADIO_RTMP_URL':'MEGA_PRIME_TV_RTMP_URL';
