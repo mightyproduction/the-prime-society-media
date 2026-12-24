@@ -105,9 +105,10 @@ function mountPublicPlayer(stationId){
       const stage=createTvStage(holder);stage.querySelector('.tv-video-grid').append(tile);arrangeTv();
      }else{element.className='reporter-video';holder.append(element);}
    }else{
-    element.autoplay=true;element.controls=!isTv;element.style.width='100%';
+    element.autoplay=true;element.controls=!isTv;element.playsInline=true;element.style.width='100%';
     if(isTv)element.style.display='none';
     holder.append(element);
+    if(!isTv){element.addEventListener('error',()=>{if(status)status.textContent='Live audio track connected, but the browser could not play it. Tap the audio player controls to retry.';});element.play?.().catch(()=>{if(status)status.textContent='Connected to Mega Prime Radio. Tap the audio player Play button to start listening.';});}
    }
    status.textContent='ON AIR · Receiving live '+(isTv?'television picture.':'radio audio.');
   });
@@ -125,9 +126,9 @@ function mountPublicPlayer(stationId){
    if(request!==publicStationRequest||route!=='station/'+stationId){await room.disconnect();return;}
    publicLiveRoom=room;
    status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Connected; waiting for live programme media…');
-  }catch{
+  }catch(error){
    await room.disconnect().catch(()=>{});
-   status.textContent='Live connection failed. Please try again shortly.';
+   status.textContent='Live connection failed: '+(error?.message||'Please check your connection and try again.');
   }
  };
  refreshPlayer();publicStationTimer=setInterval(refreshPlayer,15000);
