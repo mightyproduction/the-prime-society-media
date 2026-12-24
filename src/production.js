@@ -31,7 +31,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   let out='<p><a href="#portal">Staff portal</a></p>'+msg();
   if(mode==='radio'&&canBroadcast()){
    const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));if(!sid||sid==='mega_prime_tv'||!assigned(sid))return out+'<h1>Access denied</h1>';
-   return out+'<h1>Quick Radio Studio</h1><h2>'+esc(name(sid))+'</h2><article><p>Microphone and music have independent manual levels; there is no automatic ducking.</p><label>Microphone<input id="radio-mic" type="range" min="0" max="100" value="80"></label><label>Music<input id="radio-music" type="range" min="0" max="100" value="60"></label><button id="radio-start">Connect and publish programme mix</button> <button id="radio-stop">Stop programme mix</button><p id="radio-state">Not connected.</p></article><article><h3>Music source</h3><input id="radio-file" type="file" accept="audio/*"><audio id="radio-audio" controls></audio></article>';
+   return out+'<h1>Quick Radio Studio</h1><h2>'+esc(name(sid))+'</h2><article><p>Microphone and music have independent manual levels; there is no automatic ducking.</p><label>Microphone<input id="radio-mic" type="range" min="0" max="100" value="80"></label><label>Music<input id="radio-music" type="range" min="0" max="100" value="60"></label><button id="radio-start">Connect and publish programme mix</button> <button id="radio-stop">Stop programme mix</button><p id="radio-state">Not connected.</p></article><article><h3>Public radio output</h3><p id="radio-output-status" role="status">Checking public output…</p><button id="radio-public-start">Start public radio output</button> <button id="radio-public-stop">Stop public radio output</button><p>Start the public stream after the programme mix is connected. This sends the station production room to its configured public listener stream.</p></article><article><h3>Music source</h3><input id="radio-file" type="file" accept="audio/*"><audio id="radio-audio" controls></audio></article>';
   }
   if(mode==='tv'&&(canBroadcast()||manager())){
    if(!assigned('mega_prime_tv'))return out+'<h1>Access denied</h1>';
@@ -54,6 +54,25 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   if(activeMode!==mode){stop();activeMode=mode;}
   if(!db)return;
   if(mode==='radio'){
+   const outputStatus=document.querySelector('#radio-output-status');
+   const outputButtons=[document.querySelector('#radio-public-start'),document.querySelector('#radio-public-stop')].filter(Boolean);
+   const setRadioOutput=async(action)=>{
+    outputButtons.forEach(b=>b.disabled=true);
+    if(outputStatus)outputStatus.textContent=action==='start'?'Starting public radio output…':'Stopping public radio output…';
+    try{
+     const {data,error}=await db.functions.invoke('station-output-control',{body:{action,station:id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x))}});
+     if(error||data?.error)throw new Error(data?.error||error?.message||'Public radio output request failed.');
+     if(outputStatus)outputStatus.textContent=action==='start'?'ON AIR · Public radio output is running.':'OFF AIR · Public radio output has stopped.';
+    }catch(err){if(outputStatus)outputStatus.textContent=err.message||'Public radio output request failed.';}
+    finally{outputButtons.forEach(b=>b.disabled=false);}
+   };
+   if(outputStatus)db.functions.invoke('station-output-control',{body:{action:'status',station:id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x))}}).then(({data,error})=>{
+    if(!outputStatus)return;
+    if(error||data?.error)outputStatus.textContent=data?.error||error?.message||'Output status unavailable.';
+    else outputStatus.textContent=data.status==='active'?'ON AIR · Public radio output is running.':'OFF AIR · Public radio output is stopped.';
+   });
+   document.querySelector('#radio-public-start')?.addEventListener('click',()=>setRadioOutput('start'));
+   document.querySelector('#radio-public-stop')?.addEventListener('click',()=>setRadioOutput('stop'));
    const start=document.querySelector('#radio-start');if(start)start.onclick=async()=>{
     start.disabled=true;notice='';
     try{
