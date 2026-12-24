@@ -100,7 +100,8 @@ let publicPages=[];
 function render() {
  stopPublicPlayer();
  let content='';
- if(route==='home' || route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>${route==='home'?'Radio. Television. Entertainment.':'Our stations'}</h1><p>Explore our radio and television stations.</p></section>${stationCards()}`;
+  if(route==='home') content=`<section class="hero hero-home"><div class="eyebrow">THE PRIME SOCIETY · RADIO · TELEVISION · ENTERTAINMENT</div><h1>Every voice.<br>Every story.<br>One society.</h1><p>Discover trusted news, engaging radio and television, and the people bringing every story to life.</p><div class="hero-actions"><a class="action" href="#stations">Explore our stations</a><a class="secondary-action" href="#page/news">Latest news</a></div></section><section class="station-section"><div class="section-heading"><div class="eyebrow">TUNE IN · WATCH LIVE</div><h2>Our stations</h2><p>Choose the station you want to explore.</p></div>${stationCards()}</section>`;
+  else if(route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>Our stations</h1><p>Radio and television, brought together in one place.</p></section>${stationCards()}`;
  else if(route.startsWith('station/')) {
   const id=route.split('/')[1], s=settings.find(x=>x.station===id)||stations.find(x=>x.station===id);
   content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article><h2>Listen / Watch</h2><p id="stream-status">Checking station transmission…</p><div id="player"></div></article>`:'<p>Station not found.</p>';
