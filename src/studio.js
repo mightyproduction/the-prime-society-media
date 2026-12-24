@@ -26,6 +26,7 @@ export function createStudio({getDb,getProfile,esc,refresh,getStations}){
  }
  function bind(route){
   const id=route.startsWith('studio/')?route.split('/')[1]:'';
+  if(!id)return;
   if(!allowed()||!stations().includes(id)){
    if(station){epoch++;release();station='';queue=[];loaded=false;loading=false;owner='';notice='';}return;
   }
@@ -50,5 +51,5 @@ export function createStudio({getDb,getProfile,esc,refresh,getStations}){
   document.querySelectorAll('.save-list').forEach(f=>f.onsubmit=e=>{e.preventDefault();let q=db.from('playlists').update({media_items:queue.map(x=>x.id),updated_at:new Date().toISOString()}).eq('id',f.dataset.id);if(!isManager())q=q.eq('owner_id',owner);save(()=>q);});
   document.querySelectorAll('.delete-list').forEach(b=>b.onclick=()=>{if(!confirm('Delete this playlist?'))return;let q=db.from('playlists').delete().eq('id',b.dataset.id);if(!isManager())q=q.eq('owner_id',owner);save(()=>q);});
  }
- return {view,bind};
+ return {view,bind,stop:()=>{epoch++;release();station='';queue=[];loaded=false;loading=false;owner='';}};
 }
