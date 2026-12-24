@@ -1,6 +1,6 @@
 export function createOutput({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
- let sessions=[],handoffs=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
+ let sessions=[],handoffs=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='',tickerLabel='';
  const p=()=>getProfile(),allowed=()=>p()?.active&&['director','manager'].includes(p().role);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
  async function responseError(error,data){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||'Station output request failed.';}
@@ -13,7 +13,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
    '<label>Live location / lower-third<input id="tv-lower-third" maxlength="120" value="'+escVal(lowerThird)+'" placeholder="e.g. Kakamega County"></label>'+
    '<label>Programme title<input id="tv-programme-title" maxlength="100" value="'+escVal(programmeTitle)+'" placeholder="e.g. Prime Time News"></label>'+
    '<label>Presenter / anchor<input id="tv-presenter-name" maxlength="80" value="'+escVal(presenterName)+'" placeholder="Presenter name"></label>'+
-   '<label>News ticker<input id="tv-ticker" maxlength="240" value="'+escVal(ticker)+'" placeholder="Headlines or programme updates"></label>'+
+   '<label>Ticker label (optional)<input id="tv-ticker-label" maxlength="32" value="'+escVal(tickerLabel)+'" placeholder="BREAKING, SPORTS, WEATHER, LIVE"></label>'+'<label>Ticker text<input id="tv-ticker" maxlength="240" value="'+escVal(ticker)+'" placeholder="Leave blank to hide the ticker"></label>'+
    '<p>These graphics are applied when you start the TV public output. Stop and restart to apply changes to an already-running output.</p></article>'+
    (!loaded?'<p>Loading output status…</p>':'<button id="refresh-live-oversight">Refresh live oversight</button><div class="cards">'+ids.map(id=>{const h=handoffs.find(x=>x.station===id);return '<article><h3>'+escVal(name(id))+' · Programme handover</h3>'+(h?'<p>'+escVal(h.programme_title)+' — '+escVal(h.presenter_name||'Presenter not specified')+'</p><p>'+escVal(h.handover_note||'No handover note')+'</p><small>'+escVal(new Date(h.handed_over_at).toLocaleString())+'</small>':'<p>No handover recorded yet.</p>')+'</article>';}).join('')+'</div>'+ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+escVal(name(id))+'</h2><p>Status: <strong>'+(active?'ON AIR':'OFF AIR')+'</strong></p><p>'+(id==='mega_prime_tv'?'TV picture, presenter graphics and news ticker.':'Live radio audio output.')+'</p><button class="output-action onair-toggle '+(active?'on':'off')+'" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'><span class="onair-dot"></span><span>'+(busy===id?'PLEASE WAIT…':active?'ON AIR':'OFF AIR')+'</span></button></article>';}).join(''))+
    '<p><strong>Security:</strong> Only authorised staff can start or stop output. The player will not report ON AIR unless LiveKit confirms a real published media track.</p>';
@@ -42,6 +42,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
   el('#tv-programme-title')?.addEventListener('input',e=>programmeTitle=e.target.value.slice(0,100));
   el('#tv-presenter-name')?.addEventListener('input',e=>presenterName=e.target.value.slice(0,80));
   el('#tv-ticker')?.addEventListener('input',e=>ticker=e.target.value.slice(0,240));
+  el('#tv-ticker-label')?.addEventListener('input',e=>tickerLabel=e.target.value.slice(0,32));
   document.querySelectorAll('.output-action').forEach(button=>button.onclick=async()=>{
    if(!allowed()||busy)return;
    const station=button.dataset.station,action=button.dataset.action;
@@ -51,9 +52,10 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
     programmeTitle=(el('#tv-programme-title')?.value||'').trim().slice(0,100);
     presenterName=(el('#tv-presenter-name')?.value||'').trim().slice(0,80);
     ticker=(el('#tv-ticker')?.value||'').trim().slice(0,240);
+    tickerLabel=(el('#tv-ticker-label')?.value||'').trim().slice(0,32);
    }
    busy=station;notice='';refresh();
-   const {data,error}=await getDb().functions.invoke('station-output-control',{body:{action,station,layout:tvLayout,lower_third:lowerThird,programme_title:programmeTitle,presenter_name:presenterName,ticker}});
+   const {data,error}=await getDb().functions.invoke('station-output-control',{body:{action,station,layout:tvLayout,lower_third:lowerThird,programme_title:programmeTitle,presenter_name:presenterName,ticker,ticker_label:tickerLabel}});
    busy='';
    if(error||data?.error)notice=await responseError(error,data);
    else notice=action==='start'?'Public station output started.':'Public station output stopped.';
