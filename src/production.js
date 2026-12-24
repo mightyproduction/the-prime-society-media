@@ -1,6 +1,6 @@
 export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
- let mic=null,camera=null,audioCtx=null,micGain=null,musicGain=null,musicEl=null,station='',sessions=[],monitor=[],notice='',sessionsLoaded=false,monitorLoaded=false;
+ let mic=null,camera=null,audioCtx=null,micGain=null,musicGain=null,musicEl=null,station='',sessions=[],monitor=[],notice='',sessionsLoaded=false,monitorLoaded=false,activeMode='';
  const p=()=>getProfile(),roles=()=>p()?.active?[p().role,...(p().additional_roles||[])]:[];
  const manager=()=>roles().some(x=>['director','manager'].includes(x));
  const canBroadcast=()=>roles().includes('broadcaster');
@@ -32,7 +32,9 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  }
  function bind(route){
   const [,mode,id]=route.split('/'),db=getDb();
-  if(!['radio','tv','reporter','monitor'].includes(mode)){stop();return;}
+  const valid=['radio','tv','reporter','monitor'].includes(mode)&&((mode==='radio'||mode==='tv')&&canBroadcast()||(mode==='reporter'&&(canReport()||canBroadcast()||manager()))||(mode==='monitor'&&manager()));
+  if(!valid){stop();activeMode='';return;}
+  if(activeMode!==mode){stop();activeMode=mode;}
   if(!db)return;
   if(mode==='radio'){
    document.querySelector('#radio-start')?.addEventListener('click',async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stop();mic=stream;audioCtx=new AudioContext();const source=audioCtx.createMediaStreamSource(stream);micGain=audioCtx.createGain();musicGain=audioCtx.createGain();source.connect(micGain).connect(audioCtx.destination);const a=document.querySelector('#radio-audio');if(a?.src){musicEl=a;const ms=audioCtx.createMediaElementSource(a);ms.connect(musicGain).connect(audioCtx.destination);}micGain.gain.value=.8;musicGain.gain.value=.6;document.querySelector('#radio-state').textContent='Local mixer preview active.';}catch{notice='Microphone permission unavailable. Use HTTPS and allow microphone access.';refresh();}});
