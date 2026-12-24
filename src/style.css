@@ -34,3 +34,11 @@ footer{background:#080808;border-top:1px solid #3c2427;color:#aaa}
 
 /* Editable public station artwork */
 .brand-logo{width:48px;height:48px;object-fit:contain;flex:none}.station-art{display:block;width:100%;max-height:420px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:0 0 1rem}.station-headline{background:#171717;color:white;border-left:5px solid #e31b23;padding:.8rem 1rem;margin:1rem 0}.station-headline strong{color:#ff5252;margin-right:.5rem}.station-logo{object-fit:contain;max-width:180px;max-height:100px}
+
+/* Broadcast artwork and full-width single-camera fallback */
+.tv-station-bug{background:transparent;padding:0;max-width:150px;max-height:62px}
+.tv-station-bug img{display:block;max-width:150px;max-height:62px;width:auto;height:auto;object-fit:contain;filter:drop-shadow(0 2px 5px #000)}
+.station-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(180px,.75fr);align-items:center;column-gap:24px}
+.station-hero .station-hero-photo{grid-column:2;grid-row:1 / span 3;width:100%;max-height:300px;aspect-ratio:4/3;margin:0;object-fit:cover;border-radius:14px}
+.station-hero .eyebrow,.station-hero h1,.station-hero p{grid-column:1}
+@media(max-width:640px){.station-hero{display:flex;flex-direction:column;align-items:stretch}.station-hero .station-hero-photo{width:100%;max-height:240px;aspect-ratio:16/9;margin-bottom:14px}}
