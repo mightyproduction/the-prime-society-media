@@ -6,7 +6,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
  function view(){
   if(!allowed())return '<h1>Access denied</h1><a href="#portal">Staff portal</a>';
   const escVal=esc;
-  return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop each station public stream. TV presentation graphics are composited into the public picture.</p>'+
+  return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop each station's direct WebRTC output to The Prime Society website. TV presentation graphics are composed in the public TV player.</p>'+
    (notice?'<p role="status" class="notice">'+escVal(notice)+'</p>':'')+
    '<article><h2>TV programme switcher</h2><label>Camera arrangement<select id="tv-layout"><option value="studio-grid" '+(tvLayout==='studio-grid'?'selected':'')+'>Studio grid</option><option value="reporter-side-by-side" '+(tvLayout==='reporter-side-by-side'?'selected':'')+'>Reporter side-by-side</option><option value="reporter-full" '+(tvLayout==='reporter-full'?'selected':'')+'>Reporter full screen</option></select></label>'+
    '<label>Live location / lower-third<input id="tv-lower-third" maxlength="120" value="'+escVal(lowerThird)+'" placeholder="e.g. Kakamega County"></label>'+
@@ -15,7 +15,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
    '<label>News ticker<input id="tv-ticker" maxlength="240" value="'+escVal(ticker)+'" placeholder="Headlines or programme updates"></label>'+
    '<p>These graphics are applied when you start the TV public output. Stop and restart to apply changes to an already-running output.</p></article>'+
    (!loaded?'<p>Loading output status…</p>':'<button id="refresh-live-oversight">Refresh live oversight</button><div class="cards">'+ids.map(id=>{const h=handoffs.find(x=>x.station===id);return '<article><h3>'+escVal(name(id))+' · Programme handover</h3>'+(h?'<p>'+escVal(h.programme_title)+' — '+escVal(h.presenter_name||'Presenter not specified')+'</p><p>'+escVal(h.handover_note||'No handover note')+'</p><small>'+escVal(new Date(h.handed_over_at).toLocaleString())+'</small>':'<p>No handover recorded yet.</p>')+'</article>';}).join('')+'</div>'+ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+escVal(name(id))+'</h2><p>Status: <strong>'+(active?'OUTPUT LIVE':'STOPPED')+'</strong></p><p>'+(id==='mega_prime_tv'?'TV programme composition with presenter graphics and news ticker.':'Audio-only programme output.')+'</p><button class="output-action" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'>'+(busy===id?'Please wait…':active?'Stop public output':'Start public output')+'</button></article>';}).join(''))+
-   '<p><strong>Security:</strong> Stream keys remain in server-side secrets. Never paste them into this page.</p>';
+   '<p><strong>Security:</strong> Only authorised staff can start or stop output. The player will not report ON AIR unless LiveKit confirms a real published media track.</p>';
  }
  async function load(){
   if(!allowed()||!getDb())return;
