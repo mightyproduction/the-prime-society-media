@@ -33,8 +33,9 @@ export function createSchedule({getDb,getProfile,esc,refresh,getStations}){
   refresh();
  }
  function bind(route,managementArea=false){
-  if(!allowed()||!managementArea){loaded=false;return;}
+  if(!allowed()&&managementArea){loaded=false;return;}
   if(!loaded&&!loading){load();return;}
+  if(!managementArea||!management())return;
   const form=document.querySelector('#programme-form');
   if(form)form.onsubmit=async e=>{
    e.preventDefault();if(!management())return;
