@@ -1,3 +1,5 @@
+import { createManagement } from './management.js';
+import './management.css';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
 
@@ -15,26 +17,33 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const roles = () => profile ? [profile.role, ...(profile.additional_roles || [])] : [];
 const management = () => profile?.active && ['director','manager'].includes(profile.role);
 function go(path) { if(location.hash.slice(1) === path) { route=path; render(); } else location.hash=path; }
-function header() { return `<header><a class="brand" href="#home"><span class="mark">P</span><span>The Prime Society<small>RADIO · TELEVISION · ENTERTAINMENT</small></span></a><nav><a href="#home">Home</a><a href="#stations">Stations</a><a href="#portal">Staff portal</a></nav></header>`; }
+function header() { return `<header><a class="brand" href="#home"><span class="mark">P</span><span>The Prime Society<small>RADIO · TELEVISION · ENTERTAINMENT</small></span></a><nav><a href="#home">Home</a><a href="#stations">Stations</a><a href="#portal">Staff portal</a>${publicPages.map(p=>`<a href="#page/${esc(p.slug)}">${esc(p.title)}</a>`).join('')}</nav></header>`; }
 function stationCards() { return `<div class="cards">${stations.map(s=>{const v=settings.find(x=>x.station===s.station)||s;return `<article><div class="eyebrow">${s.station==='mega_prime_tv'?'TELEVISION':'RADIO'}</div><h2>${esc(v.station_name)}</h2><p>${esc(v.description)}</p><a class="action" href="#station/${s.station}">Open station</a></article>`}).join('')}</div>`; }
+const admin = createManagement({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getSettings:()=>settings,reloadSettings:async()=>{if(db){const r=await db.from('station_settings').select('*');if(!r.error)settings=r.data||[];}}});
+let publicPages=[];
 function render() {
  let content='';
  if(route==='home' || route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>${route==='home'?'Radio. Television. Entertainment.':'Our stations'}</h1><p>Explore our radio and television stations.</p></section>${stationCards()}`;
  else if(route.startsWith('station/')) {
   const id=route.split('/')[1], s=settings.find(x=>x.station===id)||stations.find(x=>x.station===id);
   content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article><h2>Listen / Watch</h2><p id="stream-status">${s.is_live?'Station marked live.':'No live stream is currently available.'}</p><div id="player"></div></article>`:'<p>Station not found.</p>';
+ } else if(route==='manage' || route.startsWith('manage/')) {
+  content=management()?admin.view(route):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
+ } else if(route.startsWith('page/')) {
+  const p=publicPages.find(x=>x.slug===route.slice(5));content=p?`<article><h1>${esc(p.title)}</h1><p class="page-body">${esc(p.content?.body)}</p></article>`:'<p>Page unavailable.</p>';
  } else if(route==='portal') {
   if(!session) content=`<section class="hero"><h1>Staff portal</h1><p>Sign in with your staff account.</p></section><article><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></article>`;
   else if(!profile || !profile.active) content='<article><h1>Staff access unavailable</h1><p>Contact your administrator.</p><button id="logout">Sign out</button></article>';
-  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section><div class="cards">${(management()?['Management dashboard']:[]).concat(roles().includes('broadcaster')?['Broadcaster studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2><p>Workspace not yet connected.</p></article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
+  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a></p>':''}<div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2><p>Workspace not yet connected.</p></article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
  } else content='<p>Page not found.</p>';
  root.innerHTML=header()+`<main>${message?`<p role="alert" class="notice">${esc(message)}</p>`:''}${content}</main><footer>The Prime Society · Radio · Television · Entertainment</footer>`;
+ if((route==='manage' || route.startsWith('manage/')) && management()) admin.bind(route);
  const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
  if(route.startsWith('station/')) {const s=settings.find(x=>x.station===route.split('/')[1]); if(s?.is_live && s.stream_url){try{const u=new URL(s.stream_url);if(['https:','http:'].includes(u.protocol)){const media=document.createElement(s.station==='mega_prime_tv'?'video':'audio');media.controls=true;media.src=u.href;document.querySelector('#player')?.append(media);}}catch{}}}
 }
-async function loadSession(){if(!db)return;const {data}=await db.auth.getSession();session=data.session;profile=null;if(session){const {data:p,error}=await db.from('profiles').select('full_name,role,additional_roles,stations,active').eq('id',session.user.id).maybeSingle();if(error)message='Could not load staff profile.';else profile=p;}}
+async function loadSession(){if(!db)return;const {data}=await db.auth.getSession();session=data.session;profile=null;if(session){const {data:p,error}=await db.from('profiles').select('id,full_name,role,additional_roles,stations,active').eq('id',session.user.id).maybeSingle();if(error)message='Could not load staff profile.';else profile=p;}}
 window.addEventListener('hashchange',()=>{route=location.hash.slice(1)||'home';message='';render();});
 render();
-if(db){await loadSession();const {data,error}=await db.from('station_settings').select('*');if(!error && data)settings=data;render();db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){session=null;profile=null;render();}else if(event==='SIGNED_IN'){setTimeout(async()=>{await loadSession();render();},0);}});}
+if(db){await loadSession();const {data,error}=await db.from('station_settings').select('*');if(!error && data)settings=data;const pages=await db.from('website_pages').select('slug,title,content').eq('published',true).order('title');publicPages=pages.data||[];render();db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){session=null;profile=null;render();}else if(event==='SIGNED_IN'){setTimeout(async()=>{await loadSession();render();},0);}});}
