@@ -154,7 +154,6 @@ Deno.serve(async req => {
       const presenterName = typeof body.presenter_name === 'string' ? body.presenter_name.trim().slice(0, 80) : '';
       const ticker = typeof body.ticker === 'string' ? body.ticker.trim().slice(0, 240) : '';
       const tickerLabel = typeof body.ticker_label === 'string' ? body.ticker_label.trim().slice(0, 32) : '';
-      const tickerLabel = typeof body.ticker_label === 'string' ? body.ticker_label.trim().slice(0, 32) : '';
       const { error } = await admin.from('station_transmissions').update({
         tv_layout: layout, lower_third: lowerThird, programme_title: programmeTitle,
         presenter_name: presenterName, ticker, ticker_label: tickerLabel
@@ -181,6 +180,7 @@ Deno.serve(async req => {
       const programmeTitle = typeof body.programme_title === 'string' ? body.programme_title.trim().slice(0, 100) : '';
       const presenterName = typeof body.presenter_name === 'string' ? body.presenter_name.trim().slice(0, 80) : '';
       const ticker = typeof body.ticker === 'string' ? body.ticker.trim().slice(0, 240) : '';
+      const tickerLabel = typeof body.ticker_label === 'string' ? body.ticker_label.trim().slice(0, 32) : '';
 
       const { error: saveError } = await admin.from('station_output_sessions').upsert({
         station, egress_id: null, status: 'active', started_by: user.id,
