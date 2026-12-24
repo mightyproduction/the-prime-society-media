@@ -210,7 +210,38 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    if(statusEl)db.functions.invoke('station-output-control',{body:{action:'status',station:'mega_prime_tv'}}).then(({data,error})=>{if(error||data?.error){statusEl.textContent=data?.error||error?.message||'Output status unavailable.';return;}tvOnAir=data.status==='active';paintTv();});
    onair?.addEventListener('click',outputRequest);
    const start=document.querySelector('#tv-camera');if(start)start.onclick=async()=>{
-    start.disabled=true;try{stopRoom();stopMedia();const {data,error}=await db.functions.invoke('station-live-token',{body:{station:'mega_prime_tv',mode:'broadcaster'}});if(error||!data?.token)throw new Error(await responseError(error,data,'TV room service unavailable.'));const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cameraFacing}},audio:true});const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=camera;v.style.maxWidth='100%';document.querySelector('#camera-preview').replaceChildren(v);const videoTrack=camera.getVideoTracks()[0];if(!videoTrack)throw new Error('No camera video track was found. Check camera permission and try again.');await r.localParticipant.publishTrack(videoTrack,{name:'programme-camera',source:Track.Source.Camera});const audioTracks=camera.getAudioTracks();if(audioTracks.length){if(!audioCtx)audioCtx=new AudioContext();await audioCtx.resume();tvMicSource=audioCtx.createMediaStreamSource(new MediaStream(audioTracks));tvMicGain=audioCtx.createGain();tvMicGain.gain.value=tvMicMuted?0:Number(document.querySelector('#tv-mic-level')?.value||80)/100;tvAudioDestination=audioCtx.createMediaStreamDestination();tvMicSource.connect(tvMicGain);tvMicGain.connect(tvAudioDestination);await r.localParticipant.publishTrack(tvAudioDestination.stream.getAudioTracks()[0],{name:'programme-audio',source:Track.Source.Microphone});}const status=document.querySelector('#tv-camera-status');if(status)status.textContent='CAMERA CONNECTED · Your camera and microphone are publishing to Mega Prime TV.';const micIndicator=document.querySelector('#tv-mic-indicator');if(micIndicator){micIndicator.textContent=audioTracks.length?(tvMicMuted?'MIC MUTED':'MIC ON'):'MIC UNAVAILABLE';micIndicator.className='mic-indicator '+(audioTracks.length&&!tvMicMuted?'mic-on':'mic-off');}const preview=document.querySelector('#camera-preview');if(preview)preview.classList.add('camera-connected');}catch(e){stop();const status=document.querySelector('#tv-camera-status');if(status)status.textContent='CAMERA OFF · '+(e.message||'Camera/microphone unavailable.');const preview=document.querySelector('#camera-preview');if(preview)preview.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Camera is not connected. Check browser camera permission and try again.'}));}finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
+    if(camera?.getVideoTracks().some(t=>t.readyState==='live')&&room){const status=document.querySelector('#tv-camera-status');if(status)status.textContent='Camera is already connected.';return;}
+    start.disabled=true;let local=null,connectedRoom=null;
+    const statusText=t=>{const el=document.querySelector('#tv-camera-status');if(el)el.textContent=t;};
+    try{
+     stopRoom();stopMedia();statusText('Requesting camera permission…');
+     try{local=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cameraFacing}},audio:true});}
+     catch(first){statusText('Trying camera without microphone…');local=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:cameraFacing}},audio:false});}
+     const videoTrack=local.getVideoTracks()[0];if(!videoTrack)throw new Error('No camera video track found.');
+     camera=local;const holder=document.querySelector('#camera-preview');
+     if(holder){const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=local;v.style.width='100%';v.style.maxHeight='420px';v.style.objectFit='contain';holder.replaceChildren(v);holder.classList.add('camera-connected');v.play().catch(()=>{});}
+     statusText('Camera preview ready. Connecting to TV room…');
+     const {data,error}=await db.functions.invoke('station-live-token',{body:{station:'mega_prime_tv',mode:'broadcaster'}});
+     if(error||!data?.token||!data?.url)throw new Error(await responseError(error,data,'TV room service unavailable.'));
+     const r=new Room({adaptiveStream:true,dynacast:true});connectedRoom=r;await r.connect(data.url,data.token);room=r;
+     await r.localParticipant.publishTrack(videoTrack,{name:'programme-camera',source:Track.Source.Camera});
+     let audioWarning='';const audioTracks=local.getAudioTracks();
+     if(audioTracks.length){
+      try{
+       if(!audioCtx)audioCtx=new AudioContext();await audioCtx.resume();
+       tvMicSource=audioCtx.createMediaStreamSource(new MediaStream(audioTracks));tvMicGain=audioCtx.createGain();tvMicGain.gain.value=tvMicMuted?0:Number(document.querySelector('#tv-mic-level')?.value||80)/100;tvAudioDestination=audioCtx.createMediaStreamDestination();tvMicSource.connect(tvMicGain);tvMicGain.connect(tvAudioDestination);
+       await r.localParticipant.publishTrack(tvAudioDestination.stream.getAudioTracks()[0],{name:'programme-audio',source:Track.Source.Microphone});
+      }catch(e){audioWarning=' · Microphone publishing failed: '+(e.message||'audio unavailable');}
+     }else audioWarning=' · Microphone unavailable; video only.';
+     const indicator=document.querySelector('#tv-mic-indicator');if(indicator){const on=audioTracks.length&&!audioWarning&&!tvMicMuted;indicator.textContent=on?'MIC ON':tvMicMuted?'MIC MUTED':'MIC OFF';indicator.className='mic-indicator '+(on?'mic-on':'mic-off');}
+     statusText('CAMERA CONNECTED · Video publishing to Mega Prime TV'+audioWarning);
+     videoTrack.addEventListener('ended',()=>{if(camera===local)statusText('CAMERA ENDED · Reconnect the camera to resume video.');},{once:true});
+     r.on(RoomEvent.Disconnected,()=>{if(room===r){room=null;statusText('TV room disconnected. Reconnect to resume publishing.');}});
+    }catch(e){
+     if(connectedRoom&&room!==connectedRoom)connectedRoom.disconnect().catch(()=>{});
+     stop();statusText('CAMERA OFF · '+(e.message||'Camera or room unavailable.'));
+     const holder=document.querySelector('#camera-preview');if(holder){holder.classList.remove('camera-connected');holder.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Camera not connected. Check permissions and try again.'}));}
+    }finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
    };
    const flip=document.querySelector('#tv-flip');if(flip)flip.onclick=async()=>{
     const status=document.querySelector('#tv-camera-status');if(!camera||!room){if(status)status.textContent='Connect the camera first.';return;}
