@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
 const enc=new TextEncoder();
-function b64(bytes:Uint8Array){let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/=/g,'').replace(/\\+/g,'-').replace(/\\//g,'_');}
+function b64(bytes:Uint8Array){let s='';for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 const part=(v:unknown)=>b64(enc.encode(JSON.stringify(v)));
 async function sign(key:string,secret:string,claims:Record<string,unknown>){const h=part({alg:'HS256',typ:'JWT'}),p=part(claims),k=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']),s=await crypto.subtle.sign('HMAC',k,enc.encode(h+'.'+p));return h+'.'+p+'.'+b64(new Uint8Array(s));}
 async function removeParticipant(base:string,token:string,room:string,identity:string){const u=base.replace(/^wss:/,'https:').replace(/^ws:/,'http:');const r=await fetch(u+'/twirp/livekit.RoomService/RemoveParticipant',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({room,identity})});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.msg||'Could not disconnect reporter from LiveKit.');}}
