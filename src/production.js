@@ -235,7 +235,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
       radioMixDestination=audioCtx.createMediaStreamDestination();
       micMuted=!withMic;
       if(withMic){
-       try{mic=await navigator.mediaDevices.getUserMedia({audio:true});micSource=audioCtx.createMediaStreamSource(mic);micGain=audioCtx.createGain();micGain.gain.value=Number(document.querySelector('#radio-mic')?.value||80)/100;micSource.connect(micGain);micGain.connect(radioMixDestination);}
+       try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});micSource=audioCtx.createMediaStreamSource(mic);micGain=audioCtx.createGain();micGain.gain.value=Number(document.querySelector('#radio-mic')?.value||80)/100;micSource.connect(micGain);micGain.connect(radioMixDestination);}
        catch(e){micMuted=true;if(state())state().textContent='Microphone unavailable; continuing with music only.';}
       }
       audioElement();if(!musicSource){musicSource=audioCtx.createMediaElementSource(musicEl);musicGain=audioCtx.createGain();musicSource.connect(musicGain);}
