@@ -18,6 +18,13 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   (data||[]).forEach(item=>{const o=new Option(item.title+' · '+new Date(item.starts_at).toLocaleString(),item.id);o.dataset.title=item.title;o.dataset.presenter=item.presenter||'';select.add(o);});
   select.addEventListener('change',()=>{const o=select.selectedOptions[0],t=titleId?document.querySelector('#'+titleId):null,p=presenterId?document.querySelector('#'+presenterId):null;if(o?.dataset.title){if(t)t.value=o.dataset.title;if(p)p.value=o.dataset.presenter;}});
  }
+ async function mediaOptions(station,selectId){
+  const select=document.querySelector('#'+selectId);if(!select||select.dataset.loaded==='true')return;select.dataset.loaded='true';
+  const {data,error}=await getDb().from('media_library').select('id,title,file_url').eq('station',station).eq('is_published',true).order('title');
+  if(error){select.replaceChildren(new Option('Approved media unavailable',''));return;}
+  select.replaceChildren(new Option(data?.length?'Choose approved station audio':'No approved station audio yet',''));
+  (data||[]).forEach(item=>{const option=new Option(item.title,item.id);option.dataset.fileUrl=item.file_url;select.add(option);});
+ }
  async function handover(station,selectId,presenterId,noteId,statusId){
   const selected=document.querySelector('#'+selectId)?.selectedOptions?.[0],profile=p();
   if(!selected?.value){notice='Choose a published programme before recording the handover.';refresh();return;}
@@ -71,7 +78,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   if(!db)return;
   if(mode==='radio'){
    const radioStation=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
-   programmeOptions(radioStation,'radio-programme',null,null);\n    mediaOptions(radioStation,'radio-library-media');
+    programmeOptions(radioStation,'radio-programme',null,null);
    document.querySelector('#radio-handover')?.addEventListener('click',()=>handover(radioStation,'radio-programme','radio-handover-presenter','radio-handover-note','radio-handover-status'));
    const outputStatus=document.querySelector('#radio-output-status');
    const outputButtons=[document.querySelector('#radio-public-start'),document.querySelector('#radio-public-stop')].filter(Boolean);
@@ -98,16 +105,17 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
      stopRoom();stopMedia();const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
      const {data,error}=await db.functions.invoke('station-live-token',{body:{station:sid,mode:'broadcaster'}});if(error||!data?.token)throw new Error(data?.error||'Broadcaster room service unavailable.');
      const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;
-     mic=await navigator.mediaDevices.getUserMedia({audio:true});audioCtx=new AudioContext();await audioCtx.resume();
-     const dest=audioCtx.createMediaStreamDestination(),source=audioCtx.createMediaStreamSource(mic);micGain=audioCtx.createGain();micGain.gain.value=Number(document.querySelector('#radio-mic')?.value||80)/100;source.connect(micGain);micGain.connect(dest);micGain.connect(audioCtx.destination);
-     const a=document.querySelector('#radio-audio');if(a?.src){musicEl=a;const src=audioCtx.createMediaElementSource(a);musicGain=audioCtx.createGain();musicGain.gain.value=Number(document.querySelector('#radio-music')?.value||60)/100;src.connect(musicGain);musicGain.connect(dest);musicGain.connect(audioCtx.destination);await a.play().catch(()=>{});}
+      mic=await navigator.mediaDevices.getUserMedia({audio:true});if(!audioCtx)audioCtx=new AudioContext();await audioCtx.resume();
+      const dest=audioCtx.createMediaStreamDestination();micSource=audioCtx.createMediaStreamSource(mic);micGain=audioCtx.createGain();micGain.gain.value=Number(document.querySelector('#radio-mic')?.value||80)/100;micSource.connect(micGain);micGain.connect(dest);
+      const a=document.querySelector('#radio-audio');if(a){if(a!==musicEl){musicEl=a;musicSource=audioCtx.createMediaElementSource(a);musicGain=audioCtx.createGain();musicSource.connect(musicGain);}musicGain.gain.value=Number(document.querySelector('#radio-music')?.value||60)/100;musicGain.connect(dest);musicGain.connect(audioCtx.destination);if(a.src)await a.play().catch(()=>{});}
      await room.localParticipant.publishTrack(dest.stream.getAudioTracks()[0],{name:'programme-mix',source:Track.Source.Microphone});document.querySelector('#radio-state').textContent='Live in the station production room.';
     }catch(e){stop();notice=e.message||'Could not publish radio mix.';refresh();}finally{const b=document.querySelector('#radio-start');if(b)b.disabled=false;}
    };
    document.querySelector('#radio-mic')?.addEventListener('input',e=>{if(micGain)micGain.gain.value=Number(e.target.value)/100;});
    document.querySelector('#radio-music')?.addEventListener('input',e=>{if(musicGain)musicGain.gain.value=Number(e.target.value)/100;});
    const stopButton=document.querySelector('#radio-stop');if(stopButton)stopButton.onclick=()=>{stop();const el=document.querySelector('#radio-state');if(el)el.textContent='Programme mix stopped.';};
-   document.querySelector('#radio-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],a=document.querySelector('#radio-audio');if(f&&a){a.src=URL.createObjectURL(f);a.load();if(musicGain)a.play().catch(()=>{});}});\n    document.querySelector('#radio-library-media')?.addEventListener('change',async e=>{const option=e.target.selectedOptions[0],a=document.querySelector('#radio-audio');if(!option?.value||!a)return;try{const {data,error}=await db.storage.from('station-media').createSignedUrl(option.dataset.fileUrl,3600);if(error)throw error;a.src=data.signedUrl;a.load();if(musicGain)await a.play().catch(()=>{});}catch(err){notice=err.message||'Could not load approved station audio.';refresh();}});
+    document.querySelector('#radio-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],a=document.querySelector('#radio-audio');if(f&&a){a.src=URL.createObjectURL(f);a.load();if(musicGain)a.play().catch(()=>{});}});
+    document.querySelector('#radio-library-media')?.addEventListener('change',async e=>{const option=e.target.selectedOptions[0],a=document.querySelector('#radio-audio');if(!option?.value||!a)return;try{const {data,error}=await db.storage.from('station-media').createSignedUrl(option.dataset.fileUrl,3600);if(error)throw error;a.src=data.signedUrl;a.load();if(musicGain)await a.play().catch(()=>{});}catch(err){notice=err.message||'Could not load approved station audio.';refresh();}});
   }
   if(mode==='tv'){
    programmeOptions('mega_prime_tv','tv-programme','tv-live-title','tv-live-presenter');
