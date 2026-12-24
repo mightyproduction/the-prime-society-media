@@ -6,7 +6,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const previews=new Map();
  const p=()=>getProfile(),roles=()=>p()?.active?[p().role,...(p().additional_roles||[])]:[];
  const manager=()=>roles().some(x=>['director','manager'].includes(x));
- const canBroadcast=()=>manager()||roles().includes('broadcaster'),canReport=()=>roles().includes('reporter');
+ const canBroadcast=()=>manager()||roles().includes('broadcaster')||roles().includes('news_anchor'),canReport=()=>roles().includes('reporter');
  const assigned=id=>manager()||(p()?.stations||[]).includes(id);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
  const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';
@@ -38,7 +38,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   notice='Programme handover recorded without stopping the station output.';refresh();
  }
  function stopRoom(){const r=room;room=null;if(r)r.disconnect().catch(()=>{});}
- function stopMedia(){if(mic)mic.getTracks().forEach(t=>t.stop());if(camera)camera.getTracks().forEach(t=>t.stop());mic=camera=null;if(micSource){micSource.disconnect();micSource=null;}if(micGain){micGain.disconnect();micGain=null;}if(musicGain)musicGain.disconnect();if(tvMicSource){tvMicSource.disconnect();tvMicSource=null;}if(tvMicGain){tvMicGain.disconnect();tvMicGain=null;}if(tvAudioDestination){tvAudioDestination.stream.getTracks().forEach(t=>t.stop());tvAudioDestination=null;}if(musicEl)musicEl.pause();if(audioCtx)audioCtx.suspend().catch(()=>{});}
+ function stopMedia(keepMusic=false){if(mic)mic.getTracks().forEach(t=>t.stop());if(camera)camera.getTracks().forEach(t=>t.stop());mic=camera=null;if(micSource){micSource.disconnect();micSource=null;}if(micGain){micGain.disconnect();micGain=null;}if(musicGain)musicGain.disconnect();if(tvMicSource){tvMicSource.disconnect();tvMicSource=null;}if(tvMicGain){tvMicGain.disconnect();tvMicGain=null;}if(tvAudioDestination){tvAudioDestination.stream.getTracks().forEach(t=>t.stop());tvAudioDestination=null;}if(musicEl&&!keepMusic)musicEl.pause();if(audioCtx)audioCtx.suspend().catch(()=>{});}
  function stopPreviews(){for(const r of previews.values())r.disconnect().catch(()=>{});previews.clear();document.querySelectorAll('[data-reporter-preview]').forEach(el=>{el.pause?.();el.srcObject=null;el.remove();});}
  function stop(){stopRoom();stopMedia();stopPreviews();}
  async function getLiveToken(action,sessionId){
@@ -157,7 +157,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    const start=document.querySelector('#radio-start');if(start)start.onclick=async()=>{
     start.disabled=true;notice='';
     try{
-     stopRoom();stopMedia();const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
+     stopRoom();stopMedia(true);const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
      const {data,error}=await db.functions.invoke('station-live-token',{body:{station:sid,mode:'broadcaster'}});if(error||!data?.token)throw new Error(await responseError(error,data,'Broadcaster room service unavailable.'));
      const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;
       mic=await navigator.mediaDevices.getUserMedia({audio:true});if(!audioCtx)audioCtx=new AudioContext();await audioCtx.resume();
