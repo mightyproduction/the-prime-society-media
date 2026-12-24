@@ -1,6 +1,8 @@
+import { createStaff } from './staff.js';
 export function createManagement({getDb,getProfile,esc,refresh,getSettings,reloadSettings}) {
  let pages=[], loaded=false, notice='', busy=false;
  const stations=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
+ const staff=createStaff({getDb,getProfile,esc,refresh});
  const allowed=()=>{const p=getProfile();return p?.active && ['director','manager'].includes(p.role)};
  const msg=()=>notice?'<p role="status" class="notice">'+esc(notice)+'</p>':'';
  const field=(label,name,value='',type='text')=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'"></label>';
@@ -9,7 +11,8 @@ export function createManagement({getDb,getProfile,esc,refresh,getSettings,reloa
  function view(route){
   if(!allowed())return '<p>Access denied.</p>';
   const part=route.split('/'); let body='';
-  if(part.length===1) body='<h1>Management dashboard</h1><p>Manage station settings and public website pages.</p><div class="cards"><article><h2>Stations</h2>'+link('manage/stations','Edit stations')+'</article><article><h2>Website pages</h2>'+link('manage/pages','Manage pages')+'</article></div>';
+  if(part[1]==='staff') body=staff.view(part);
+  else if(part.length===1) body='<h1>Management dashboard</h1><p>Manage station settings and public website pages.</p><div class="cards"><article><h2>Staff</h2>'+link('manage/staff','Manage staff')+'</article><article><h2>Stations</h2>'+link('manage/stations','Edit stations')+'</article><article><h2>Website pages</h2>'+link('manage/pages','Manage pages')+'</article></div>';
   else if(part[1]==='stations'){
    const id=part[2];
    if(!id) body='<h1>Station settings</h1>'+stations.map(x=>{const s=getSettings().find(v=>v.station===x);return '<article><h2>'+esc(s?.station_name||x)+'</h2>'+link('manage/stations/'+x,'Edit station')+'</article>';}).join('');
@@ -24,6 +27,7 @@ export function createManagement({getDb,getProfile,esc,refresh,getSettings,reloa
  function bind(route){
   if(!allowed())return;
   const db=getDb(), part=route.split('/');
+  if(part[1]==='staff'){staff.bind(part);return;}
   if(part[1]==='pages'&&!loaded&&!busy){busy=true;db.from('website_pages').select('*').order('title').then(({data,error})=>{busy=false;loaded=true;pages=data||[];notice=error?error.message:'';refresh();});}
   const sf=document.querySelector('#station-edit');
   if(sf)sf.onsubmit=async e=>{e.preventDefault();if(!allowed())return;const d=new FormData(sf);const b=sf.querySelector('button');b.disabled=true;const {error}=await db.from('station_settings').update({station_name:d.get('station_name'),description:d.get('description'),logo_url:d.get('logo_url')||null,stream_url:d.get('stream_url')||null,is_live:d.has('is_live'),updated_at:new Date().toISOString()}).eq('station',part[2]);notice=error?error.message:'Station settings saved.';if(!error)await reloadSettings();refresh();};

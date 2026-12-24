@@ -1,0 +1,38 @@
+export function createStaff({getDb,getProfile,esc,refresh}) {
+ const stations=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
+ const roles=['broadcaster','reporter','news_anchor'];
+ let rows=[],loaded=false,loading=false,notice='';
+ const allowed=()=>getProfile()?.active && ['director','manager'].includes(getProfile()?.role);
+ const link=(path,label)=>'<a class="action" href="#'+path+'">'+esc(label)+'</a>';
+ const field=(label,name,value='',type='text',required=false)=>'<label>'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';
+ const checks=(label,name,values,selected)=>'<fieldset><legend>'+esc(label)+'</legend>'+values.map(v=>'<label><input class="check" type="checkbox" name="'+name+'" value="'+v+'" '+(selected.includes(v)?'checked':'')+'> '+esc(v.replaceAll('_',' '))+'</label>').join('')+'</fieldset>';
+ function view(part){
+  if(!allowed())return '<p>Access denied.</p>';
+  let out=notice?'<p role="status" class="notice">'+esc(notice)+'</p>':'';
+  if(!loaded)return out+'<h1>Staff</h1><p>Loading staff…</p>';
+  if(!part[2])return out+'<h1>Staff management</h1>'+link('manage/staff/new','Create staff account')+rows.map(p=>'<article><h2>'+esc(p.full_name)+'</h2><p>'+esc(p.role)+' · '+(p.active?'Active':'Inactive')+'</p>'+link('manage/staff/'+p.id,'View / edit')+'</article>').join('');
+  const isNew=part[2]==='new',p=isNew?{role:'broadcaster',active:true,stations:[],additional_roles:[]}:rows.find(x=>x.id===part[2]);
+  if(!p)return out+'<p>Staff account not found.</p>';
+  const leader=['director','manager'].includes(p.role);
+  const protectedLeader=leader && getProfile().role!=='director';
+  if(protectedLeader)return out+'<h1>'+esc(p.full_name)+'</h1><p>Leadership account · '+esc(p.role)+'</p><p>Only the director can edit leadership assignments.</p>';
+  return out+'<h1>'+(isNew?'Create staff account':'Edit staff account')+'</h1><form id="staff-edit">'+field('Full name','full_name',p.full_name,'text',true)+(isNew?field('Email','email','','email',true)+field('Temporary password (at least 12 characters)','password','','password',true)+'<label>Primary role<select name="role">'+roles.map(v=>'<option value="'+v+'">'+esc(v.replaceAll('_',' '))+'</option>').join('')+'</select></label>':'<p>Primary role: '+esc(p.role)+'</p>')+
+  (!isNew?checks('Additional roles','additional_roles',roles.filter(v=>v!==p.role),p.additional_roles||[]):'')+
+  checks('Station access','stations',stations,p.stations||[])+
+  (!isNew&&!leader?'<label><input class="check" type="checkbox" name="active" '+(p.active?'checked':'')+'> Active account</label>':'')+'<button>Save account</button></form>';
+ }
+ function bind(part){
+  if(!allowed())return;
+  const db=getDb();
+  if(!loaded&&!loading){loading=true;db.from('profiles').select('id,full_name,role,additional_roles,stations,active').order('full_name').then(({data,error})=>{loading=false;loaded=true;rows=data||[];notice=error?error.message:'';refresh();});}
+  const f=document.querySelector('#staff-edit');if(!f)return;
+  f.onsubmit=async e=>{e.preventDefault();if(!allowed())return;const d=new FormData(f),isNew=part[2]==='new';const payload={action:isNew?'create':'update',full_name:String(d.get('full_name')||'').trim(),stations:d.getAll('stations'),additional_roles:d.getAll('additional_roles')};
+   if(isNew){payload.email=d.get('email');payload.password=d.get('password');payload.role=d.get('role');}else{payload.id=part[2];const p=rows.find(x=>x.id===part[2]);if(p&&!['director','manager'].includes(p.role))payload.active=d.has('active');}
+   const b=f.querySelector('button');b.disabled=true;notice='';
+   try{const {data,error}=await db.functions.invoke('staff-admin',{body:payload});if(error||!data?.ok){let detail=data?.error;if(error?.context){try{detail=(await error.context.json()).error||detail;}catch{}}throw new Error(detail||error?.message||'Account update failed.');}
+   notice=isNew?'Staff account created.':'Staff account updated.';loaded=false;location.hash='manage/staff';refresh();
+   }catch(err){notice=err.message;refresh();}
+  };
+ }
+ return {view,bind};
+}
