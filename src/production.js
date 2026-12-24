@@ -300,10 +300,47 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     }finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
    };
    const flip=document.querySelector('#tv-flip');if(flip)flip.onclick=async()=>{
-    const status=document.querySelector('#tv-camera-status');if(!camera||!room){if(status)status.textContent='Connect the camera first.';return;}
-    const next=cameraFacing==='user'?'environment':'user';flip.disabled=true;let replacement=null;
-    try{replacement=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:next}},audio:false});const track=replacement.getVideoTracks()[0],pub=room.localParticipant.getTrackPublication(Track.Source.Camera);if(!track||!pub?.track)throw new Error('Camera publication unavailable.');await pub.track.replaceTrack(track);const old=camera.getVideoTracks();old.forEach(t=>camera.removeTrack(t));camera.addTrack(track);old.forEach(t=>t.stop());cameraFacing=next;const v=document.querySelector('#camera-preview video');if(v){v.srcObject=camera;v.play().catch(()=>{});}if(status)status.textContent='CAMERA CONNECTED · '+(next==='user'?'Front':'Back')+' camera.';}
-    catch(e){if(replacement)replacement.getTracks().forEach(t=>t.stop());if(status)status.textContent='Could not switch camera: '+(e.message||'Camera unavailable.');}finally{flip.disabled=false;}
+    const status=document.querySelector('#tv-camera-status');
+    const liveVideo=()=>camera?.getVideoTracks().find(t=>t.readyState==='live');
+    if(!liveVideo()||!room){if(status)status.textContent='Connect the camera first.';return;}
+    const currentFacing=liveVideo().getSettings?.().facingMode||cameraFacing;
+    const next=currentFacing==='environment'?'user':'environment';
+    flip.disabled=true;
+    const oldTrack=liveVideo(),pub=room.localParticipant.getTrackPublication(Track.Source.Camera);
+    let replacement=null,oldStopped=false;
+    try{
+     if(!pub?.track||typeof pub.track.replaceTrack!=='function')throw new Error('The live camera track is not available to switch.');
+     // Many Android phones cannot open both physical cameras at once. Release the
+     // current video track before requesting the other lens.
+     oldTrack.stop();oldStopped=true;
+     const constraints=[{facingMode:{exact:next}},{facingMode:{ideal:next}}];
+     let lastError=null;
+     for(const video of constraints){
+      try{replacement=await navigator.mediaDevices.getUserMedia({video,audio:false});break;}
+      catch(err){lastError=err;}
+     }
+     if(!replacement)throw lastError||new Error('The selected camera is unavailable.');
+     const newTrack=replacement.getVideoTracks()[0];
+     if(!newTrack)throw new Error('The selected camera did not provide a video track.');
+     await pub.track.replaceTrack(newTrack);
+     camera.removeTrack(oldTrack);camera.addTrack(newTrack);
+     replacement=null;
+     cameraFacing=newTrack.getSettings?.().facingMode||next;
+     const v=document.querySelector('#camera-preview video');
+     if(v){v.srcObject=camera;await v.play().catch(()=>{});}
+     if(status)status.textContent='CAMERA CONNECTED · '+(cameraFacing==='environment'?'Back':'Front')+' camera.';
+    }catch(e){
+     if(replacement)replacement.getTracks().forEach(t=>t.stop());
+     if(oldStopped){
+      try{
+       const restored=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:currentFacing}},audio:false});
+       const restoredTrack=restored.getVideoTracks()[0];
+       if(restoredTrack&&pub?.track){await pub.track.replaceTrack(restoredTrack);camera.removeTrack(oldTrack);camera.addTrack(restoredTrack);cameraFacing=restoredTrack.getSettings?.().facingMode||currentFacing;const v=document.querySelector('#camera-preview video');if(v){v.srcObject=camera;v.play().catch(()=>{});}}
+       else restored.getTracks().forEach(t=>t.stop());
+      }catch(restoreError){if(status)status.textContent='Camera switch failed and the previous camera could not be restored. Reconnect the camera. '+(restoreError.message||'');}
+     }
+     if(status&&(!status.textContent.startsWith('Camera switch failed')))status.textContent='Could not switch camera: '+(e.message||'Camera unavailable. Try again or reconnect the camera.');
+    }finally{flip.disabled=false;}
    };
    const stopButton=document.querySelector('#tv-stop');if(stopButton)stopButton.onclick=()=>{stop();const status=document.querySelector('#tv-camera-status');if(status)status.textContent='CAMERA OFF · Camera and microphone have stopped.';const micIndicator=document.querySelector('#tv-mic-indicator');if(micIndicator){micIndicator.textContent='MIC OFF';micIndicator.className='mic-indicator mic-off';}const preview=document.querySelector('#camera-preview');if(preview){preview.classList.remove('camera-connected');preview.replaceChildren(Object.assign(document.createElement('p'),{textContent:'Camera preview will appear here after you connect.'}));}};
 
