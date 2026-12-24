@@ -129,10 +129,10 @@ Deno.serve(async req => {
         .maybeSingle();
       const roles = [profile?.role, ...(profile?.additional_roles || [])];
       const management = roles.some(role => ['director', 'manager'].includes(role));
-      const broadcaster = roles.includes('broadcaster');
+      const broadcaster = roles.includes('broadcaster') || roles.includes('news_anchor');
       if (error || !profile?.active || (!management && !broadcaster) ||
           !(profile.stations || []).includes(station)) {
-        return reply(403, { error: 'An active assigned broadcaster, Director, or Manager is required for this station.' });
+        return reply(403, { error: 'An active assigned broadcaster, news anchor, Director, or Manager is required for this station.' });
       }
       identity = user.id;
       displayName = profile.full_name || 'Broadcaster';
