@@ -84,7 +84,7 @@ Deno.serve(async req => {
     const body = await req.json();
     const station = body.station;
     const action = body.action;
-    if (!stations.includes(station) || !['start', 'stop', 'status'].includes(action)) {
+    if (!stations.includes(station) || !['start', 'stop', 'status', 'update'].includes(action)) {
       return reply(400, { error: 'Invalid station or action.' });
     }
 
@@ -140,6 +140,25 @@ Deno.serve(async req => {
         return reply(200, { ok: true, status: 'stopped', has_live_media: live });
       }
       return reply(200, { ok: true, status: 'active', has_live_media: true });
+    }
+
+    if (action === 'update') {
+      if (station !== 'mega_prime_tv') return reply(400, { error: 'Live graphics updates are only available for Mega Prime TV.' });
+      if (!live || current?.status !== 'active' || transmission?.status !== 'on_air' || !transmission?.id) {
+        return reply(409, { error: 'Mega Prime TV must be ON AIR before its headlines and graphics can be updated.' });
+      }
+      const layout = ['studio-grid', 'reporter-side-by-side', 'reporter-full'].includes(body.layout)
+        ? body.layout : 'studio-grid';
+      const lowerThird = typeof body.lower_third === 'string' ? body.lower_third.trim().slice(0, 120) : '';
+      const programmeTitle = typeof body.programme_title === 'string' ? body.programme_title.trim().slice(0, 100) : '';
+      const presenterName = typeof body.presenter_name === 'string' ? body.presenter_name.trim().slice(0, 80) : '';
+      const ticker = typeof body.ticker === 'string' ? body.ticker.trim().slice(0, 240) : '';
+      const { error } = await admin.from('station_transmissions').update({
+        tv_layout: layout, lower_third: lowerThird, programme_title: programmeTitle,
+        presenter_name: presenterName, ticker
+      }).eq('id', transmission.id);
+      if (error) return reply(500, { error: 'Could not update TV headlines and graphics.' });
+      return reply(200, { ok: true, status: 'active', graphics_updated: true });
     }
 
     if (action === 'start') {
