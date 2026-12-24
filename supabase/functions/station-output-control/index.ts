@@ -13,7 +13,7 @@ const enc = new TextEncoder();
 function b64(bytes: Uint8Array) {
   let value = '';
   for (const byte of bytes) value += String.fromCharCode(byte);
-  return btoa(value).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  return btoa(value).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 const part = (value: unknown) => b64(enc.encode(JSON.stringify(value)));
 async function adminToken(key: string, secret: string, room: string) {
