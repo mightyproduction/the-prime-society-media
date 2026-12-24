@@ -1,3 +1,4 @@
+import { uploadStationFile } from './media-upload.js';
 import { Room, RoomEvent, Track } from 'livekit-client';
 
 export function createProduction({getDb,getProfile,esc,refresh,getStations}){
@@ -152,7 +153,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
       if(playlistMessage)playlistMessage.textContent='Uploading '+file.name+'…';
       const storage=db.storage.from('station-media');
-      const uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg',cacheControl:'3600',upsert:false});
+      const uploaded=await uploadStationFile(db,path,file,file.type||'audio/mpeg',percent=>{if(directMessage)directMessage.textContent='Uploading '+file.name+'… '+percent+'%';});
       if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
       const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id,title,file_url').single();
       if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
