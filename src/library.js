@@ -20,7 +20,7 @@ export function createLibrary({getDb,getProfile,esc,refresh,getStations}){
   if(!loaded)return out+'<p>Loading library…</p>';
   const fs=folders.filter(f=>f.station===station);
   if(manage())out+='<article><h3>Manage folders</h3><form id="folder-create"><label>Folder name<input name="name" required maxlength="100"></label><button>Create folder</button></form>'+fs.map(f=>'<form class="folder-rename" data-id="'+esc(f.id)+'"><label>Folder name<input name="name" required maxlength="100" value="'+esc(f.name)+'"></label><button>Rename</button></form>').join('')+'</article>';
-  out+='<article><h3>Upload media</h3><form id="media-upload"><label>Title<input name="title" required maxlength="160"></label><label>Folder<select name="folder">'+opts([['','Unfiled'],...fs.map(f=>[f.id,f.name])],'')+'</select></label><label>Audio or video<input type="file" name="file" accept="audio/*,video/*" required></label><p>Uploads are reviewed by management before appearing to staff.</p><button>Upload</button></form></article>';
+  out+='<article><h3>Upload media</h3><form id="media-upload"><label>Title<input name="title" required maxlength="160"></label><label>Folder<select name="folder">'+opts([['','Unfiled'],...fs.map(f=>[f.id,f.name])],'')+'</select></label><label>Audio or video<input type="file" name="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.mp4,.m4v,.mov,.webm,.mkv" required></label><p id="media-upload-status" role="status">Uploads are reviewed by management before appearing to staff.</p><button>Upload</button></form></article>';
   out+='<h3>Media</h3>';
   const list=items.filter(x=>x.station===station);
   if(!list.length)out+='<p>No media yet.</p>';
@@ -40,10 +40,15 @@ export function createLibrary({getDb,getProfile,esc,refresh,getStations}){
   const fc=document.querySelector('#folder-create');if(fc)fc.onsubmit=e=>{e.preventDefault();const name=String(new FormData(fc).get('name')).trim();if(name)run(()=>db.from('media_folders').insert({station,name}),fc.querySelector('button'));};
   document.querySelectorAll('.folder-rename').forEach(f=>f.onsubmit=e=>{e.preventDefault();const name=String(new FormData(f).get('name')).trim();if(name)run(()=>db.from('media_folders').update({name}).eq('id',f.dataset.id),f.querySelector('button'));});
   const up=document.querySelector('#media-upload');if(up)up.onsubmit=e=>{e.preventDefault();const d=new FormData(up),file=d.get('file'),title=String(d.get('title')).trim();if(!title||!file?.size)return;
-   if(!/^(audio|video)\//.test(file.type)){notice='Choose an audio or video file.';refresh();return;}
-   run(async()=>{const path=p.id+'/'+crypto.randomUUID()+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const bucket=db.storage.from('station-media');const a=await bucket.upload(path,file,{contentType:file.type});if(a.error)return a;
-    const b=await db.from('media_library').insert({station,title,uploaded_by:p.id,media_type:file.type.startsWith('video/')?'video':'audio',file_url:path,folder_id:d.get('folder')||null,is_published:false});if(b.error)await bucket.remove([path]);return b;
-   },up.querySelector('button'));
+   const ext=(file.name.split('.').pop()||'').toLowerCase();
+   const videoExt=['mp4','m4v','mov','webm','mkv','avi','ogv'];
+   const audioExt=['mp3','m4a','aac','wav','ogg','flac','opus','oga','wma'];
+   const kind=file.type?.startsWith('video/')?'video':file.type?.startsWith('audio/')?'audio':videoExt.includes(ext)?'video':audioExt.includes(ext)?'audio':'';
+   if(!kind){notice='This file type is not supported. Choose MP3, M4A, WAV, OGG, MP4, MOV or WEBM.';refresh();return;}
+   const status=up.querySelector('#media-upload-status'),button=up.querySelector('button');if(status)status.textContent='Uploading '+file.name+'…';
+   run(async()=>{const uuid=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);const path=p.id+'/'+uuid+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const bucket=db.storage.from('station-media');const contentType=file.type||(kind==='video'?(ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4'):(ext==='m4a'?'audio/mp4':ext==='wav'?'audio/wav':ext==='ogg'||ext==='oga'?'audio/ogg':ext==='flac'?'audio/flac':ext==='aac'?'audio/aac':ext==='opus'?'audio/opus':'audio/mpeg'));const a=await bucket.upload(path,file,{contentType,cacheControl:'3600',upsert:false});if(a.error)return a;
+    const b=await db.from('media_library').insert({station,title,uploaded_by:p.id,media_type:kind,file_url:path,folder_id:d.get('folder')||null,is_published:false});if(b.error){await bucket.remove([path]);return b;}return b;
+   },button);
   };
   document.querySelectorAll('.media-review').forEach(f=>f.onsubmit=e=>{e.preventDefault();const d=new FormData(f);run(()=>db.from('media_library').update({folder_id:d.get('folder')||null,is_published:d.has('approved')}).eq('id',f.dataset.id),f.querySelector('button'));});
   document.querySelectorAll('.preview-media').forEach(b=>b.onclick=async()=>{const x=items.find(i=>i.id===b.dataset.id);if(!x)return;b.disabled=true;const {data,error}=await db.storage.from('station-media').createSignedUrl(x.file_url,300);b.disabled=false;if(error){notice=error.message;refresh();return;}const el=document.createElement(x.media_type==='video'?'video':'audio');el.controls=true;el.src=data.signedUrl;document.getElementById('preview-'+x.id)?.replaceChildren(el);});
