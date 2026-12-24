@@ -3,7 +3,7 @@ export function createSchedule({getDb,getProfile,esc,refresh,getStations}){
  let rows=[],loaded=false,loading=false,notice='',owner='',editing=null;
  const p=()=>getProfile(),roles=()=>p()?.active?[p().role,...(p().additional_roles||[])]:[];
  const management=()=>roles().some(x=>['director','manager'].includes(x));
- const allowed=()=>management()||roles().some(x=>['broadcaster','news_anchor','reporter'].includes(x));
+ const allowed=()=>true;
  const assigned=id=>management()||(p()?.stations||[]).includes(id);
  const stationName=id=>getStations().find(x=>x.station===id)?.station_name||id;
  const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';
@@ -19,13 +19,13 @@ export function createSchedule({getDb,getProfile,esc,refresh,getStations}){
    return out+'<h1>'+(x?'Edit programme':'Add programme')+'</h1><article><form id="programme-form"><label>Station<select name="station">'+ids.map(s=>'<option value="'+s+'" '+((x?.station||ids[0])===s?'selected':'')+'>'+esc(stationName(s))+'</option>').join('')+'</select></label><label>Programme title<input name="title" required maxlength="120" value="'+esc(x?.title||'')+'"></label><label>Presenter / anchor<input name="presenter" maxlength="100" value="'+esc(x?.presenter||'')+'"></label><label>Programme description<textarea name="description" rows="3" maxlength="1000">'+esc(x?.description||'')+'</textarea></label><label>Start date and time<input name="starts_at" type="datetime-local" required value="'+localTime(x?.starts_at)+'"></label><label>End date and time<input name="ends_at" type="datetime-local" required value="'+localTime(x?.ends_at)+'"></label><label>Broadcast rundown (one segment per line)<textarea name="rundown" rows="8" placeholder="Opening jingle&#10;Headlines&#10;Main interview&#10;Listener feedback&#10;Closing">'+esc(Array.isArray(x?.rundown)?x.rundown.join('\n'):'')+'</textarea></label><label><input class="check" type="checkbox" name="published" '+(x?.published?'checked':'')+'> Publish this schedule entry to assigned station staff</label><button>'+(x?'Save changes':'Create programme')+'</button></form></article>';
   }
   if(!loaded)return out+'<h1>Programme schedule & rundown</h1><p>Loading station schedules…</p>';
-  const visible=rows.filter(x=>assigned(x.station)&&(management()||x.published)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+  const visible=rows.filter(x=>(!p()||assigned(x.station))&&(management()||x.published)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
   const cards=visible.map(x=>'<article><div class="eyebrow">'+esc(stationName(x.station))+' · '+(x.published?'PUBLISHED':'DRAFT')+'</div><h2>'+esc(x.title)+'</h2><p><strong>'+esc(x.presenter||'Presenter to be announced')+'</strong></p><p>'+esc(nice(x.starts_at))+' – '+esc(nice(x.ends_at))+'</p><p>'+esc(x.description||'')+'</p><h3>Broadcast rundown</h3>'+(Array.isArray(x.rundown)&&x.rundown.length?'<ol>'+x.rundown.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>':'<p>Rundown not added yet.</p>')+(management()?'<p><a class="action" href="#schedule/edit/'+encodeURIComponent(x.id)+'">Edit</a> <button class="programme-delete" data-id="'+esc(x.id)+'">Delete</button></p>':'')+'</article>').join('');
-  return out+'<h1>Programme schedule & rundown</h1><p>See upcoming programmes and their ordered segments. Published entries are visible to staff assigned to the relevant station.</p>'+(management()?'<p><a class="action" href="#schedule/new">Add programme / rundown</a></p>':'')+(cards||'<article><p>No published programmes are currently scheduled for your stations.</p></article>');
+  return out+'<h1>Programme schedule & rundown</h1><p>Public programme guide for Mega Prime Radio, Midul Pes Radio and Mega Prime TV. Published programmes and their broadcast rundowns appear here.</p>'+(management()?'<p><a class="action" href="#schedule/new">Add programme / rundown</a></p>':'')+(cards||'<article><p>No published programmes are currently scheduled for your stations.</p></article>');
  }
  async function load(){
   const db=getDb(),who=p()?.id||'public';
-  if(!db||!allowed())return;
+  if(!db)return;
   if(loading)return;loading=true;owner=who;
   const {data,error}=await db.from('station_programmes').select('*').order('starts_at',{ascending:true});
   loading=false;if(owner!==who)return;

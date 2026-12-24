@@ -15,8 +15,10 @@ create table if not exists public.station_programmes (
 );
 create index if not exists station_programmes_station_start on public.station_programmes(station,starts_at);
 alter table public.station_programmes enable row level security;
-grant select on public.station_programmes to authenticated;
+grant select on public.station_programmes to anon, authenticated;
 grant insert,update,delete on public.station_programmes to authenticated;
+drop policy if exists station_programmes_public_read on public.station_programmes;
+create policy station_programmes_public_read on public.station_programmes for select to anon, authenticated using(published);
 drop policy if exists station_programmes_staff_read on public.station_programmes;
 create policy station_programmes_staff_read on public.station_programmes for select to authenticated
  using(
