@@ -1,8 +1,56 @@
 export function createOutput({getDb,getProfile,esc,refresh,getStations}){
- const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];let sessions=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
- const p=()=>getProfile(),allowed=()=>p()?.active&&['director','manager'].includes(p().role),name=id=>getStations().find(s=>s.station===id)?.station_name||id;
- function view(){if(!allowed())return '<h1>Access denied</h1><a href="#portal">Staff portal</a>';return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop a station public stream. TV output uses a custom broadcast composition with a lower-third and reporter layout.</p>'+(notice?'<p role="status" class="notice">'+esc(notice)+'</p>':'')+'<article><h2>TV production presentation</h2><label>Camera arrangement<select id="tv-layout"><option value="studio-grid" '+(tvLayout==='studio-grid'?'selected':'')+'>Studio grid</option><option value="reporter-side-by-side" '+(tvLayout==='reporter-side-by-side'?'selected':'')+'>Reporter side-by-side</option><option value="reporter-full" '+(tvLayout==='reporter-full'?'selected':'')+'>Reporter full screen</option></select></label><label>Lower-third location<input id="tv-lower-third" maxlength="120" value="'+esc(lowerThird)+'" placeholder="e.g. Kakamega County"></label><p>The location appears as “LIVE FROM …” on the public TV picture. Leave blank to hide it.</p></article>'+(!loaded?'<p>Loading output status…</p>':ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+esc(name(id))+'</h2><p>Status: <strong>'+(active?'OUTPUT LIVE':'STOPPED')+'</strong></p><p>'+(id==='mega_prime_tv'?'Custom TV composition, video and audio.':'Audio-only output from the radio collaboration room.')+'</p><button class="output-action" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'>'+(busy===id?'Please wait…':active?'Stop public output':'Start public output')+'</button></article>';}).join(''))+'<p><strong>Security:</strong> Stream keys remain in server-side secrets. Never paste them into this page.</p>';}
- async function load(){if(!allowed()||!getDb())return;const who=p().id,{data,error}=await getDb().from('station_output_sessions').select('station,status,egress_id,started_at').order('started_at',{ascending:false});if(owner!==who)return;if(error){notice='Output status unavailable. Apply the station output migration first.';sessions=[];}else sessions=data||[];loaded=true;refresh();}
- async function bind(){if(!allowed()){loaded=false;sessions=[];owner='';return;}if(owner!==p().id){owner=p().id;loaded=false;sessions=[];}if(!loaded)await load();document.querySelector('#tv-layout')?.addEventListener('change',e=>tvLayout=e.target.value);document.querySelector('#tv-lower-third')?.addEventListener('input',e=>lowerThird=e.target.value.slice(0,120));document.querySelector('#tv-programme-title')?.addEventListener('input',e=>programmeTitle=e.target.value.slice(0,100));document.querySelector('#tv-presenter-name')?.addEventListener('input',e=>presenterName=e.target.value.slice(0,80));document.querySelector('#tv-ticker')?.addEventListener('input',e=>ticker=e.target.value.slice(0,240));document.querySelectorAll('.output-action').forEach(button=>button.onclick=async()=>{if(!allowed()||busy)return;const station=button.dataset.station,action=button.dataset.action;if(station==='mega_prime_tv'){tvLayout=document.querySelector('#tv-layout')?.value||tvLayout;lowerThird=(document.querySelector('#tv-lower-third')?.value||'').trim().slice(0,120);programmeTitle=(document.querySelector('#tv-programme-title')?.value||'').trim().slice(0,100);presenterName=(document.querySelector('#tv-presenter-name')?.value||'').trim().slice(0,80);ticker=(document.querySelector('#tv-ticker')?.value||'').trim().slice(0,240);}busy=station;notice='';refresh();const {data,error}=await getDb().functions.invoke('station-output-control',{body:{action,station,layout:tvLayout,lower_third:lowerThird,programme_title:programmeTitle,presenter_name:presenterName,ticker}});busy='';if(error||data?.error)notice=data?.error||error?.message||'Station output request failed.';else notice=action==='start'?'Public station output started.':'Public station output stopped.';await load();});}
+ const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
+ let sessions=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
+ const p=()=>getProfile(),allowed=()=>p()?.active&&['director','manager'].includes(p().role);
+ const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
+ function view(){
+  if(!allowed())return '<h1>Access denied</h1><a href="#portal">Staff portal</a>';
+  const escVal=esc;
+  return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop each station public stream. TV presentation graphics are composited into the public picture.</p>'+
+   (notice?'<p role="status" class="notice">'+escVal(notice)+'</p>':'')+
+   '<article><h2>TV programme switcher</h2><label>Camera arrangement<select id="tv-layout"><option value="studio-grid" '+(tvLayout==='studio-grid'?'selected':'')+'>Studio grid</option><option value="reporter-side-by-side" '+(tvLayout==='reporter-side-by-side'?'selected':'')+'>Reporter side-by-side</option><option value="reporter-full" '+(tvLayout==='reporter-full'?'selected':'')+'>Reporter full screen</option></select></label>'+
+   '<label>Live location / lower-third<input id="tv-lower-third" maxlength="120" value="'+escVal(lowerThird)+'" placeholder="e.g. Kakamega County"></label>'+
+   '<label>Programme title<input id="tv-programme-title" maxlength="100" value="'+escVal(programmeTitle)+'" placeholder="e.g. Prime Time News"></label>'+
+   '<label>Presenter / anchor<input id="tv-presenter-name" maxlength="80" value="'+escVal(presenterName)+'" placeholder="Presenter name"></label>'+
+   '<label>News ticker<input id="tv-ticker" maxlength="240" value="'+escVal(ticker)+'" placeholder="Headlines or programme updates"></label>'+
+   '<p>These graphics are applied when you start the TV public output. Stop and restart to apply changes to an already-running output.</p></article>'+
+   (!loaded?'<p>Loading output status…</p>':ids.map(id=>{const s=sessions.find(x=>x.station===id),active=s?.status==='active';return '<article><h2>'+escVal(name(id))+'</h2><p>Status: <strong>'+(active?'OUTPUT LIVE':'STOPPED')+'</strong></p><p>'+(id==='mega_prime_tv'?'TV programme composition with presenter graphics and news ticker.':'Audio-only programme output.')+'</p><button class="output-action" data-station="'+id+'" data-action="'+(active?'stop':'start')+'" '+(busy===id?'disabled':'')+'>'+(busy===id?'Please wait…':active?'Stop public output':'Start public output')+'</button></article>';}).join(''))+
+   '<p><strong>Security:</strong> Stream keys remain in server-side secrets. Never paste them into this page.</p>';
+ }
+ async function load(){
+  if(!allowed()||!getDb())return;
+  const who=p().id,{data,error}=await getDb().from('station_output_sessions').select('station,status,egress_id,started_at').order('started_at',{ascending:false});
+  if(owner!==who)return;
+  if(error){notice='Output status unavailable. Apply the station output migration first.';sessions=[];}else sessions=data||[];
+  loaded=true;refresh();
+ }
+ async function bind(){
+  if(!allowed()){loaded=false;sessions=[];owner='';return;}
+  if(owner!==p().id){owner=p().id;loaded=false;sessions=[];}
+  if(!loaded){await load();return;}
+  const el=s=>document.querySelector(s);
+  el('#tv-layout')?.addEventListener('change',e=>tvLayout=e.target.value);
+  el('#tv-lower-third')?.addEventListener('input',e=>lowerThird=e.target.value.slice(0,120));
+  el('#tv-programme-title')?.addEventListener('input',e=>programmeTitle=e.target.value.slice(0,100));
+  el('#tv-presenter-name')?.addEventListener('input',e=>presenterName=e.target.value.slice(0,80));
+  el('#tv-ticker')?.addEventListener('input',e=>ticker=e.target.value.slice(0,240));
+  document.querySelectorAll('.output-action').forEach(button=>button.onclick=async()=>{
+   if(!allowed()||busy)return;
+   const station=button.dataset.station,action=button.dataset.action;
+   if(station==='mega_prime_tv'){
+    tvLayout=el('#tv-layout')?.value||tvLayout;
+    lowerThird=(el('#tv-lower-third')?.value||'').trim().slice(0,120);
+    programmeTitle=(el('#tv-programme-title')?.value||'').trim().slice(0,100);
+    presenterName=(el('#tv-presenter-name')?.value||'').trim().slice(0,80);
+    ticker=(el('#tv-ticker')?.value||'').trim().slice(0,240);
+   }
+   busy=station;notice='';refresh();
+   const {data,error}=await getDb().functions.invoke('station-output-control',{body:{action,station,layout:tvLayout,lower_third:lowerThird,programme_title:programmeTitle,presenter_name:presenterName,ticker}});
+   busy='';
+   if(error||data?.error)notice=data?.error||error?.message||'Station output request failed.';
+   else notice=action==='start'?'Public station output started.':'Public station output stopped.';
+   await load();
+  });
+ }
  return {view,bind};
 }
