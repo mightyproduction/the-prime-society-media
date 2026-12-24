@@ -79,6 +79,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   if(mode==='radio'){
    const radioStation=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
     programmeOptions(radioStation,'radio-programme',null,null);
+   mediaOptions(radioStation,'radio-library-media');
    document.querySelector('#radio-handover')?.addEventListener('click',()=>handover(radioStation,'radio-programme','radio-handover-presenter','radio-handover-note','radio-handover-status'));
    const outputStatus=document.querySelector('#radio-output-status');
    const outputButtons=[document.querySelector('#radio-public-start'),document.querySelector('#radio-public-stop')].filter(Boolean);
