@@ -14,7 +14,7 @@ const enc = new TextEncoder();
 function b64(bytes: Uint8Array) {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  return btoa(s).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 const part = (v: unknown) => b64(enc.encode(JSON.stringify(v)));
 
