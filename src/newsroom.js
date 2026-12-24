@@ -34,7 +34,7 @@ export function createNewsroom({getDb,getProfile,esc,refresh,getStations}){
    if(!payload.title){notice='Enter a title.';refresh();return;}
    f.querySelector('button').disabled=true;
    let result=id==='new'?await db.from('news_articles').insert({...payload,author_id:p.id}):await db.from('news_articles').update(payload).eq('id',id);
-   notice=result.error?result.error.message:'Draft saved.';if(!result.error){loaded=false;location.hash='newsroom/'+mode;}refresh();
+   notice=result.error?result.error.message:(payload.published?'Article published.':'Draft saved.');if(!result.error){loaded=false;location.hash='newsroom/'+mode;}refresh();
   };
  }
  return {view,bind};
