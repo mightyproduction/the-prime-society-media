@@ -38,16 +38,16 @@ Deno.serve(async req=>{
   const {data:current,error:currentError}=await admin.from('station_output_sessions').select('*').eq('station',station).maybeSingle();
   if(currentError)return reply(500,{error:'Output session table is unavailable. Apply the station output migration.'});
   if(action==='status')return reply(200,{ok:true,status:current?.status==='active'?'active':'stopped'});
-  const {data:settings,error:settingsError}=await admin.from('station_settings').select('stream_url').eq('station',station).maybeSingle();
-  if(settingsError||!settings?.stream_url)return reply(400,{error:'Set the public listener HLS/HTTP URL in this station’s settings before going live.'});
-  let playback:string;
-  try{const u=new URL(settings.stream_url);if(!['https:','http:'].includes(u.protocol))throw new Error();playback=u.href;}catch{return reply(400,{error:'The public listener URL must be a valid HTTP or HTTPS URL.'});}
   const lkUrl=Deno.env.get('LIVEKIT_URL'),lkKey=Deno.env.get('LIVEKIT_API_KEY'),lkSecret=Deno.env.get('LIVEKIT_API_SECRET');
   if(!lkUrl||!lkKey||!lkSecret||!lkUrl.startsWith('wss://'))return reply(503,{error:'LiveKit server credentials are not configured.'});
   const envName=station==='mega_prime_radio'?'MEGA_PRIME_RADIO_RTMP_URL':station==='midul_pes_radio'?'MIDUL_PES_RADIO_RTMP_URL':'MEGA_PRIME_TV_RTMP_URL';
   const rtmp=Deno.env.get(envName);
   if(action==='start'){
    if(current?.status==='active')return reply(409,{error:'This station already has an active public output.'});
+   const {data:settings,error:settingsError}=await admin.from('station_settings').select('stream_url').eq('station',station).maybeSingle();
+   if(settingsError||!settings?.stream_url)return reply(400,{error:'Set the public listener HLS/HTTP URL in this station’s settings before going live.'});
+   let playback:string;
+   try{const u=new URL(settings.stream_url);if(!['https:','http:'].includes(u.protocol))throw new Error();playback=u.href;}catch{return reply(400,{error:'The public listener URL must be a valid HTTP or HTTPS URL.'});}
    if(!rtmp||!rtmp.startsWith('rtmp'))return reply(503,{error:'The server-side RTMP ingest destination is not configured for this station.'});
    const token=await egressToken(lkKey,lkSecret);
    let template:any;
