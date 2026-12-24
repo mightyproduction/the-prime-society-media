@@ -1,3 +1,4 @@
+import { createLibrary } from './library.js';
 import { createNewsroom } from './newsroom.js';
 import { createManagement } from './management.js';
 import './management.css';
@@ -22,6 +23,7 @@ function header() { return `<header><a class="brand" href="#home"><span class="m
 function stationCards() { return `<div class="cards">${stations.map(s=>{const v=settings.find(x=>x.station===s.station)||s;return `<article><div class="eyebrow">${s.station==='mega_prime_tv'?'TELEVISION':'RADIO'}</div><h2>${esc(v.station_name)}</h2><p>${esc(v.description)}</p><a class="action" href="#station/${s.station}">Open station</a></article>`}).join('')}</div>`; }
 const admin = createManagement({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getSettings:()=>settings,reloadSettings:async()=>{if(db){const r=await db.from('station_settings').select('*');if(!r.error)settings=r.data||[];}}});
 const newsroom=createNewsroom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
+const library=createLibrary({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 let publicPages=[];
 function render() {
  let content='';
@@ -31,6 +33,8 @@ function render() {
   content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article><h2>Listen / Watch</h2><p id="stream-status">${s.is_live?'Station marked live.':'No live stream is currently available.'}</p><div id="player"></div></article>`:'<p>Station not found.</p>';
  } else if(route==='manage' || route.startsWith('manage/')) {
   content=management()?admin.view(route):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
+ } else if(route==='library' || route.startsWith('library/')) {
+  content=library.view(route);
  } else if(route==='newsroom' || route.startsWith('newsroom/')) {
   content=newsroom.view(route);
  } else if(route.startsWith('page/')) {
@@ -38,11 +42,12 @@ function render() {
  } else if(route==='portal') {
   if(!session) content=`<section class="hero"><h1>Staff portal</h1><p>Sign in with your staff account.</p></section><article><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></article>`;
   else if(!profile || !profile.active) content='<article><h1>Staff access unavailable</h1><p>Contact your administrator.</p><button id="logout">Sign out</button></article>';
-  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a></p>':''}<div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2>${x==='Broadcaster studio'?'<p>Broadcast workspace coming next.</p>':`<a class="action" href="#newsroom/${x==='Reporter desk'?'reporter':'anchor'}">Open workspace</a>`}</article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
+  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a></p>':''}<p><a class="action" href="#library">Station media library</a></p><div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2>${x==='Broadcaster studio'?'<p>Broadcast workspace coming next.</p>':`<a class="action" href="#newsroom/${x==='Reporter desk'?'reporter':'anchor'}">Open workspace</a>`}</article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
  } else content='<p>Page not found.</p>';
  root.innerHTML=header()+`<main>${message?`<p role="alert" class="notice">${esc(message)}</p>`:''}${content}</main><footer>The Prime Society · Radio · Television · Entertainment</footer>`;
  if((route==='manage' || route.startsWith('manage/')) && management()) admin.bind(route);
  if(route==='newsroom'||route.startsWith('newsroom/')) newsroom.bind(route);
+ if(route==='library'||route.startsWith('library/')) library.bind(route);
  const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
