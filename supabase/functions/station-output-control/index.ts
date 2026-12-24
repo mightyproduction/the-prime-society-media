@@ -46,8 +46,20 @@ Deno.serve(async req=>{
    if(current?.status==='active')return reply(409,{error:'This station already has an active public output.'});
    if(!rtmp||!rtmp.startsWith('rtmp'))return reply(503,{error:'The server-side RTMP ingest destination is not configured for this station.'});
    const token=await egressToken(lkKey,lkSecret);
-   const reqBody={room_name:'broadcasters-'+station,layout:station==='mega_prime_tv'?'grid':'',audio_only:station!=='mega_prime_tv',stream_outputs:[{protocol:'RTMP',urls:[rtmp]}]};
-   const started=await lkCall(lkUrl,token,'StartRoomCompositeEgress',reqBody);
+   let template:any;
+   if(station==='mega_prime_tv'){
+    const raw=Deno.env.get('TV_TEMPLATE_URL');
+    if(!raw)return reply(503,{error:'Set the TV_TEMPLATE_URL secret to the deployed tv-output-template.html page.'});
+    let templateUrl:URL;
+    try{templateUrl=new URL(raw);if(templateUrl.protocol!=='https:')throw new Error();}catch{return reply(503,{error:'TV_TEMPLATE_URL must be a valid HTTPS URL to tv-output-template.html.'});}
+    const layout=['studio-grid','reporter-side-by-side','reporter-full'].includes(body.layout)?body.layout:'studio-grid';
+    const lower=typeof body.lower_third==='string'?body.lower_third.trim().slice(0,120):'';
+    templateUrl.searchParams.set('tv_layout',layout);
+    if(lower)templateUrl.searchParams.set('lower_third',lower);
+    template={custom_base_url:templateUrl.href};
+   }else template={audio_only:true};
+   const reqBody={room_name:'broadcasters-'+station,template,outputs:[{stream:{protocol:'RTMP',urls:[rtmp]}}]};
+   const started=await lkCall(lkUrl,token,'StartEgress',reqBody);
    if(!started.egress_id)return reply(502,{error:'LiveKit did not return an egress session ID.'});
    const record={station,egress_id:started.egress_id,status:'active',started_by:user.id,started_at:new Date().toISOString(),updated_at:new Date().toISOString()};
    const {error:saveError}=await admin.from('station_output_sessions').upsert(record,{onConflict:'station'});
