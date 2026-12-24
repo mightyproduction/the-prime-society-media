@@ -98,9 +98,9 @@ Deno.serve(async req => {
       .maybeSingle();
     const roles = [profile?.role, ...(profile?.additional_roles || [])];
     const isManagement = roles.some(role => ['director', 'manager'].includes(role));
-    const isAssignedBroadcaster = roles.includes('broadcaster') && (profile?.stations || []).includes(station);
+    const isAssignedBroadcaster = (roles.includes('broadcaster') || roles.includes('news_anchor')) && (profile?.stations || []).includes(station);
     if (profileError || !profile?.active || (!isManagement && !isAssignedBroadcaster)) {
-      return reply(403, { error: 'An active assigned broadcaster, Director, or Manager is required.' });
+      return reply(403, { error: 'An active assigned broadcaster or news anchor assigned to this station, Director, or Manager is required.' });
     }
 
     const now = new Date().toISOString();
