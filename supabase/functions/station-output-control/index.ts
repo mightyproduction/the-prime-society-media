@@ -103,6 +103,12 @@ Deno.serve(async req => {
       return reply(403, { error: 'An active assigned broadcaster, Director, or Manager is required.' });
     }
 
+    const now = new Date().toISOString();
+    if (action === 'stop') {
+      await markOffAir(admin, station, now);
+      return reply(200, { ok: true, status: 'stopped', transport: 'livekit-webrtc' });
+    }
+
     const livekitKey = Deno.env.get('LIVEKIT_API_KEY');
     const livekitSecret = Deno.env.get('LIVEKIT_API_SECRET');
     const livekitUrl = Deno.env.get('LIVEKIT_URL');
@@ -113,7 +119,6 @@ Deno.serve(async req => {
     const room = 'station-live-' + station;
     const participants = await listParticipants(livekitUrl, livekitKey, livekitSecret, room);
     const live = hasLiveMedia(participants, station);
-    const now = new Date().toISOString();
     const { data: current, error: currentError } = await admin
       .from('station_output_sessions')
       .select('station, status, started_at')
@@ -176,10 +181,7 @@ Deno.serve(async req => {
       }
       return reply(200, { ok: true, status: 'active', transport: 'livekit-webrtc', has_live_media: true });
     }
-
-    await markOffAir(admin, station, now);
-    return reply(200, { ok: true, status: 'stopped', transport: 'livekit-webrtc' });
-  } catch (error) {
+\n  } catch (error) {
     return reply(500, { error: error instanceof Error ? error.message : 'Unable to control station output.' });
   }
 });
