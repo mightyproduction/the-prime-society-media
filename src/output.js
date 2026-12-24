@@ -7,7 +7,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
  function view(){
   if(!allowed())return '<h1>Access denied</h1><a href="#portal">Staff portal</a>';
   const escVal=esc;
-  return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop each station's direct WebRTC output to The Prime Society website. TV presentation graphics are composed in the public TV player.</p>'+
+  return '<p><a href="#portal">Staff portal</a> · <a href="#manage">Management</a></p><h1>Public station output</h1><p>Start or stop each station\'s direct WebRTC output to The Prime Society website. TV presentation graphics are composed in the public TV player.</p>'+
    (notice?'<p role="status" class="notice">'+escVal(notice)+'</p>':'')+
    '<article><h2>TV programme switcher</h2><label>Camera arrangement<select id="tv-layout"><option value="studio-grid" '+(tvLayout==='studio-grid'?'selected':'')+'>Studio grid</option><option value="reporter-side-by-side" '+(tvLayout==='reporter-side-by-side'?'selected':'')+'>Reporter side-by-side</option><option value="reporter-full" '+(tvLayout==='reporter-full'?'selected':'')+'>Reporter full screen</option></select></label>'+
    '<label>Live location / lower-third<input id="tv-lower-third" maxlength="120" value="'+escVal(lowerThird)+'" placeholder="e.g. Kakamega County"></label>'+
