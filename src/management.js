@@ -12,7 +12,7 @@ export function createManagement({getDb,getProfile,esc,refresh,getSettings,reloa
   if(!allowed())return '<p>Access denied.</p>';
   const part=route.split('/'); let body='';
   if(part[1]==='staff') body=staff.view(part);
-  else if(part.length===1) body='<h1>Management dashboard</h1><p>Manage station settings and public website pages.</p><div class="cards"><article><h2>Staff</h2>'+link('manage/staff','Manage staff')+'</article><article><h2>Stations</h2>'+link('manage/stations','Edit stations')+'</article><article><h2>Website pages</h2>'+link('manage/pages','Manage pages')+'</article></div>';
+  else if(part.length===1) body='<h1>Management dashboard</h1><p>Manage station settings and public website pages.</p><div class="cards"><article><h2>Staff</h2>'+link('manage/staff','Manage staff')+'</article><article><h2>Stations</h2>'+link('manage/stations','Edit stations')+'</article><article><h2>Website pages</h2>'+link('manage/pages','Manage pages')+'</article><article><h2>Public station output</h2>'+link('output','Start / stop live output')+'</article></div>';
   else if(part[1]==='stations'){
    const id=part[2];
    if(!id) body='<h1>Station settings</h1>'+stations.map(x=>{const s=getSettings().find(v=>v.station===x);return '<article><h2>'+esc(s?.station_name||x)+'</h2>'+link('manage/stations/'+x,'Edit station')+'</article>';}).join('');

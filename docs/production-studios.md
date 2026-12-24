@@ -23,3 +23,18 @@ Apply `supabase/migrations/production_sessions.sql` in Supabase for the Outside 
 Quick Radio Studio currently provides a local microphone/music mixer preview with independent manual levels and no automatic ducking. Quick TV Studio provides a local camera and video-file preview. The Outside Broadcast Desk records reporter connection requests and management status. The Management Live Monitor displays station transmission and reporter status.
 
 Those workspaces are not yet connected to public radio/TV encoding, a public player, or a real reporter media feed. A separate public distribution/egress pipeline is still required to take programme output to listeners and viewers.
+
+## Public station output control
+
+The Management portal now includes Public station output. Apply `supabase/migrations/station_output_sessions.sql`, deploy the `station-output-control` Edge Function, and configure these server-side Supabase secrets:
+
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (shared with the broadcaster room token function)
+- `MEGA_PRIME_RADIO_RTMP_URL`
+- `MIDUL_PES_RADIO_RTMP_URL`
+- `MEGA_PRIME_TV_RTMP_URL`
+
+Each RTMP secret must be the complete private ingest destination (including its stream key) supplied by your streaming ingest provider. Do not put it in the website, station settings, or browser variables. Each station's existing `station_settings.stream_url` must instead contain the public listener/viewer HTTP(S) playback URL.
+
+The Edge Function checks the signed-in Director/Manager role, starts a LiveKit room-composite RTMP egress for the station's private broadcaster room, and updates the public station transmission status. Radio stations are configured as audio-only output; Mega Prime TV sends room audio and video. LiveKit Cloud Egress is available on LiveKit Cloud; self-hosted LiveKit requires a separately deployed Egress service. The website cannot start a stream until these services, RTMP ingest destinations, and public playback URLs are configured.
+
+This first output integration exports the broadcaster collaboration room. The local Quick Radio mixer/file preview and Outside Broadcast reporter contribution are not yet routed into that room's programme mix. The RTMP destination must accept the output protocol and provide a compatible public playback endpoint.
