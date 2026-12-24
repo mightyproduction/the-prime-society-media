@@ -406,9 +406,11 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     const files=[...(e.target.files||[])],pl=rows.find(x=>x.id===chosen);if(!pl){say('Create or choose a playlist first.');upload.value='';return;}
     upload.disabled=true;let items=Array.isArray(pl.media_items)?[...pl.media_items]:[],done=0,fail=[];
     for(const file of files){
-     if(file.type&&!file.type.startsWith('video/')){fail.push(file.name+' is not video');continue;}
+     const ext=(file.name.split('.').pop()||'').toLowerCase(),validVideo=file.type?.startsWith('video/')||['mp4','m4v','mov','webm','mkv','avi','ogv'].includes(ext);
+     if(!validVideo){fail.push(file.name+' is not a supported video');continue;}
      const path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-     const storage=db.storage.from('station-media'),up=await uploadStationFile(db,path,file,file.type||'video/mp4',percent=>say('Uploading '+file.name+'… '+percent+'%'));
+     const contentType=file.type||(ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4');
+     const storage=db.storage.from('station-media'),up=await uploadStationFile(db,path,file,contentType,percent=>say('Uploading '+file.name+'… '+percent+'%'));
      if(up.error){fail.push(up.error.message);continue;}
      const saved=await db.from('media_library').insert({station:tvStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'video',file_url:path,is_published:false}).select('id').single();
      if(saved.error){await storage.remove([path]);fail.push(saved.error.message);continue;}items.push(saved.data.id);done++;
