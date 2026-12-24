@@ -81,7 +81,9 @@ function mountPublicPlayer(stationId){
   const {data:access,error:accessError}=await db.functions.invoke('station-live-token',{body:{station:stationId,mode:'listener'}});
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
   if(accessError||!access?.token||!access?.url){
-   status.textContent=access?.error||accessError?.message||'No live programme is available at the moment.';
+   let detail=access?.error||accessError?.message||'No live programme is available at the moment.';
+   if(accessError?.context?.json){try{const body=await accessError.context.json();detail=body.error||detail;}catch{}}
+   status.textContent=detail;
    return;
   }
   metadata=access.metadata||{};
