@@ -58,7 +58,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
   let out='<p><a href="#portal">Staff portal</a></p>'+msg();
   if(mode==='radio'&&canBroadcast()){
    const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));if(!sid||sid==='mega_prime_tv'||!assigned(sid))return out+'<h1>Access denied</h1>';
-   return out+'<section class="studio-monitor"><div class="studio-monitor-head"><div><div class="eyebrow">LIVE STUDIO MONITOR</div><h1>'+esc(name(sid))+'</h1><p>Everything for this radio broadcast is on this screen.</p></div><button id="radio-onair" class="onair-toggle off" type="button"><span class="onair-dot"></span><span id="radio-onair-label">OFF AIR</span></button></div><div class="studio-tools"><article><div class="tool-icon">🎙️</div><h3>MIC · Microphone</h3><p id="radio-state">Not connected.</p><label>Mic volume <output id="radio-mic-level">'+esc(pref(sid+'-mic',80))+'%</output><input id="radio-mic" type="range" min="0" max="100" value="'+esc(pref(sid+'-mic',80))+'"></label><button id="radio-mute" type="button">Mute mic</button> <span id="radio-mic-indicator" class="mic-indicator mic-off">MIC OFF</span><button id="radio-start" class="tool-main">Connect microphone</button><button id="radio-music-only" type="button">Connect music-only mix</button><button id="radio-stop" class="secondary-action">Disconnect mic</button></article><article><div class="tool-icon">🎵</div><h3>MUSIC · Playlist</h3><form id="radio-playlist-create" class="compact-form"><label>New playlist name<input name="name" required maxlength="100" placeholder="e.g. Morning Drive"></label><button>Create playlist</button></form><label>Choose playlist<select id="radio-playlist-select"><option value="">Select a playlist</option></select></label><label>Approved station audio<select id="radio-approved-audio"><option value="">Loading approved audio…</option></select></label><button id="radio-add-approved" type="button">Add selected audio to playlist</button><label>Upload songs from device<input id="radio-playlist-files" type="file" accept="audio/*" multiple></label><p id="radio-playlist-message" role="status">Create a playlist, then upload songs into it.</p><div class="playlist-actions"><button id="radio-playlist-play" type="button">▶ Play playlist</button><button id="radio-playlist-pause" type="button">Ⅱ Pause</button><button id="radio-playlist-next" type="button">Next ▶</button></div><p id="radio-now-playing">Nothing playing</p><p id="radio-playlist-tracklist">Choose a playlist to see its songs.</p><label>Music volume <output id="radio-music-level">'+esc(pref(sid+'-music',60))+'%</output><input id="radio-music" type="range" min="0" max="100" value="'+esc(pref(sid+'-music',60))+'"></label><div id="radio-audio-host"></div></article><article><div class="tool-icon">📡</div><h3>ON AIR · Public broadcast</h3><p id="radio-output-status" role="status">Checking station status…</p><p>Tap ON AIR whenever you are ready. You can broadcast music with the microphone muted or disconnected.</p><label>Programme<select id="radio-programme"><option value="">Loading programmes…</option></select></label><label>Presenter<input id="radio-handover-presenter" maxlength="80" placeholder="Presenter name"></label><button id="radio-handover" type="button">Save handover</button><p id="radio-handover-status" role="status"></p></article><article><div class="tool-icon">📁</div><h3>UPLOAD · Station library</h3><p>Upload audio for management approval and permanent station storage.</p><a class="action" href="#library/'+sid+'">Open station media library</a></article></div></section>';
+   return out+'<section class="studio-monitor"><div class="studio-monitor-head"><div><div class="eyebrow">LIVE STUDIO MONITOR</div><h1>'+esc(name(sid))+'</h1><p>Everything for this radio broadcast is on this screen.</p></div><button id="radio-onair" class="onair-toggle off" type="button"><span class="onair-dot"></span><span id="radio-onair-label">OFF AIR</span></button></div><div class="studio-tools"><article><div class="tool-icon">🎙️</div><h3>MIC · Microphone</h3><p id="radio-state">Not connected.</p><label>Mic volume <output id="radio-mic-level">'+esc(pref(sid+'-mic',80))+'%</output><input id="radio-mic" type="range" min="0" max="100" value="'+esc(pref(sid+'-mic',80))+'"></label><button id="radio-mute" type="button">Mute mic</button> <span id="radio-mic-indicator" class="mic-indicator mic-off">MIC OFF</span><button id="radio-start" class="tool-main">Connect microphone</button><button id="radio-music-only" type="button">Connect music-only mix</button><button id="radio-stop" class="secondary-action">Disconnect mic</button></article><article><div class="tool-icon">🎵</div><h3>MUSIC · Playlist</h3><form id="radio-playlist-create" class="compact-form"><label>New playlist name<input name="name" required maxlength="100" placeholder="e.g. Morning Drive"></label><button>Create playlist</button></form><label>Choose playlist<select id="radio-playlist-select"><option value="">Select a playlist</option></select></label><label>Approved station audio<select id="radio-approved-audio"><option value="">Loading approved audio…</option></select></label><button id="radio-add-approved" type="button">Add selected audio to playlist</button><label>Upload songs directly into the selected playlist<input id="radio-playlist-files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple></label><p id="radio-playlist-message" role="status">Create or choose a playlist, then select audio files to add them.</p><div id="radio-playlist-tracklist">Choose a playlist to see its songs.</div><hr><h4>Upload directly to station library</h4><p>This upload does not require a playlist. It is saved in the station library for management review.</p><label>Choose music files<input id="radio-library-files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple></label><p id="radio-library-upload-message" role="status">No direct uploads yet.</p><ul id="radio-library-upload-list"></ul><div class="playlist-actions"><button id="radio-playlist-play" type="button">▶ Play playlist</button><button id="radio-playlist-pause" type="button">Ⅱ Pause</button><button id="radio-playlist-next" type="button">Next ▶</button></div><p id="radio-now-playing">Nothing playing</p><p id="radio-playlist-tracklist">Choose a playlist to see its songs.</p><label>Music volume <output id="radio-music-level">'+esc(pref(sid+'-music',60))+'%</output><input id="radio-music" type="range" min="0" max="100" value="'+esc(pref(sid+'-music',60))+'"></label><div id="radio-audio-host"></div></article><article><div class="tool-icon">📡</div><h3>ON AIR · Public broadcast</h3><p id="radio-output-status" role="status">Checking station status…</p><p>Tap ON AIR whenever you are ready. You can broadcast music with the microphone muted or disconnected.</p><label>Programme<select id="radio-programme"><option value="">Loading programmes…</option></select></label><label>Presenter<input id="radio-handover-presenter" maxlength="80" placeholder="Presenter name"></label><button id="radio-handover" type="button">Save handover</button><p id="radio-handover-status" role="status"></p></article><article><div class="tool-icon">📁</div><h3>UPLOAD · Station library</h3><p>Upload audio for management approval and permanent station storage.</p><a class="action" href="#library/'+sid+'">Open station media library</a></article></div></section>';
   }
   if(mode==='tv'&&(canBroadcast()||manager())){
    if(!assigned('mega_prime_tv'))return out+'<h1>Access denied</h1>';
@@ -131,25 +131,60 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     const box=document.querySelector('#radio-playlist-tracklist');if(box)box.textContent=items.length+' song(s) in '+pl.playlist_name;
    };
    const uploadSongs=document.querySelector('#radio-playlist-files');
+   const renderRadioPlaylist=async pl=>{
+    const box=document.querySelector('#radio-playlist-tracklist');if(!box)return;
+    const ids=Array.isArray(pl?.media_items)?pl.media_items.map(x=>typeof x==='string'?x:x?.id).filter(Boolean):[];
+    if(!ids.length){box.textContent=pl?'This playlist is empty. Upload songs above.':'Choose a playlist to see its songs.';return;}
+    const {data,error}=await db.from('media_library').select('id,title').in('id',ids);
+    if(error){box.textContent='Could not load playlist songs: '+error.message;return;}
+    const byId=new Map((data||[]).map(x=>[x.id,x.title]));
+    box.textContent=ids.map((x,i)=>(i+1)+'. '+(byId.get(x)||'Track unavailable')).join(' · ');
+   };
+   if(playlistSelect)playlistSelect.onchange=()=>{currentPlaylistId=playlistSelect.value;renderRadioPlaylist(playlistRows.find(x=>x.id===currentPlaylistId));};
    if(uploadSongs)uploadSongs.onchange=async e=>{
     const files=[...(e.target.files||[])],pl=playlistRows.find(x=>x.id===currentPlaylistId);
-    if(!pl){if(playlistMessage)playlistMessage.textContent='Create or choose a playlist before uploading songs.';e.target.value='';return;}
-    if(!files.length)return;const button=uploadSongs;button.disabled=true;
-    let items=Array.isArray(pl.media_items)?[...pl.media_items]:[],done=0;
-    for(const file of files){
-     if(file.type&&!file.type.startsWith('audio/')){if(playlistMessage)playlistMessage.textContent='Not an audio file: '+file.name;continue;}
-     const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
-     const storage=db.storage.from('station-media'),uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg'});
-     if(uploaded.error){if(playlistMessage)playlistMessage.textContent='Upload failed: '+uploaded.error.message;continue;}
-     const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id').single();
-     if(saved.error){await storage.remove([path]);if(playlistMessage)playlistMessage.textContent='Song record failed: '+saved.error.message;continue;}
-     items.push(saved.data.id);done++;
-    }
-    const updated=await db.from('playlists').update({media_items:items,updated_at:new Date().toISOString()}).eq('id',pl.id);
-    button.disabled=false;e.target.value='';
-    if(updated.error){if(playlistMessage)playlistMessage.textContent='Songs uploaded, but playlist save failed: '+updated.error.message;return;}
-    pl.media_items=items;if(playlistMessage)playlistMessage.textContent=done+' song(s) added to '+pl.playlist_name+'. Press Play playlist.';
-    const box=document.querySelector('#radio-playlist-tracklist');if(box)box.textContent=items.length+' song(s) in '+pl.playlist_name;
+    if(!pl){if(playlistMessage)playlistMessage.textContent='First create or choose a playlist, then select the songs.';e.target.value='';return;}
+    if(!files.length)return;
+    uploadSongs.disabled=true;let items=Array.isArray(pl.media_items)?[...pl.media_items]:[],done=0;const failures=[];
+    try{
+     for(const file of files){
+      if(!file.type?.startsWith('audio/')&&!/\\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
+      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
+      if(playlistMessage)playlistMessage.textContent='Uploading '+file.name+'…';
+      const storage=db.storage.from('station-media');
+      const uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg',cacheControl:'3600',upsert:false});
+      if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
+      const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id,title,file_url').single();
+      if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
+      items.push(saved.data.id);done++;
+     }
+     if(done){
+      const update=await db.from('playlists').update({media_items:items,updated_at:new Date().toISOString()}).eq('id',pl.id).select('id,media_items').single();
+      if(update.error){if(playlistMessage)playlistMessage.textContent=done+' song file(s) uploaded, but playlist linking failed: '+update.error.message+' The uploaded files remain in your station library.';return;}
+      pl.media_items=update.data.media_items||items;
+     }
+     await renderRadioPlaylist(pl);
+     if(playlistMessage)playlistMessage.textContent=done+' song(s) successfully uploaded and added to '+pl.playlist_name+'.'+(failures.length?' Some files failed: '+failures.join(' | '):'');
+    }catch(err){if(playlistMessage)playlistMessage.textContent='Upload stopped: '+(err?.message||'Unexpected upload error. Please try again.');}
+    finally{uploadSongs.disabled=false;e.target.value='';}
+   };
+   const directFiles=document.querySelector('#radio-library-files'),directMessage=document.querySelector('#radio-library-upload-message'),directList=document.querySelector('#radio-library-upload-list');
+   if(directFiles)directFiles.onchange=async e=>{
+    const files=[...(e.target.files||[])];if(!files.length)return;directFiles.disabled=true;let done=0;const failures=[];
+    try{
+     for(const file of files){
+      if(!file.type?.startsWith('audio/')&&!/\\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
+      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
+      if(directMessage)directMessage.textContent='Uploading '+file.name+' to the station library…';
+      const storage=db.storage.from('station-media'),uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg',cacheControl:'3600',upsert:false});
+      if(uploaded.error){failures.push(file.name+': '+uploaded.error.message);continue;}
+      const saved=await db.from('media_library').insert({station:radioStation,title:file.name.replace(/\\.[^.]+$/,''),uploaded_by:p().id,media_type:'audio',file_url:path,is_published:false}).select('id,title').single();
+      if(saved.error){await storage.remove([path]);failures.push(file.name+': '+saved.error.message);continue;}
+      done++;if(directList){const li=document.createElement('li');li.textContent=saved.data.title+' · Pending management review';directList.prepend(li);}
+     }
+     if(directMessage)directMessage.textContent=done+' file(s) saved directly to the station library.'+(failures.length?' Failed: '+failures.join(' | '):'');
+    }catch(err){if(directMessage)directMessage.textContent='Upload stopped: '+(err?.message||'Unexpected upload error.');}
+    finally{directFiles.disabled=false;e.target.value='';}
    };
    let playlistPlayIndex=0,playlistPlayItems=[];
    const playPlaylistItem=async i=>{
