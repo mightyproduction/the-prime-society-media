@@ -6,10 +6,65 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), {
-  status,
-  headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+  status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 });
 const stations = ['mega_prime_radio', 'midul_pes_radio', 'mega_prime_tv'];
+const enc = new TextEncoder();
+function b64(bytes: Uint8Array) {
+  let value = '';
+  for (const byte of bytes) value += String.fromCharCode(byte);
+  return btoa(value).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+}
+const part = (value: unknown) => b64(enc.encode(JSON.stringify(value)));
+async function adminToken(key: string, secret: string, room: string) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = part({ alg: 'HS256', typ: 'JWT' });
+  const payload = part({
+    iss: key, sub: 'prime-society-output-control',
+    nbf: now - 5, exp: now + 120,
+    video: { room, roomJoin: true, roomAdmin: true }
+  });
+  const signingKey = await crypto.subtle.importKey(
+    'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  const signature = await crypto.subtle.sign('HMAC', signingKey, enc.encode(header + '.' + payload));
+  return header + '.' + payload + '.' + b64(new Uint8Array(signature));
+}
+async function listParticipants(ws: string, key: string, secret: string, room: string) {
+  const token = await adminToken(key, secret, room);
+  const base = ws.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
+  const response = await fetch(base + '/twirp/livekit.RoomService/ListParticipants', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ room })
+  });
+  if (response.status === 404) return [];
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(detail.msg || 'Could not verify live station media.');
+  }
+  const result = await response.json();
+  return Array.isArray(result.participants) ? result.participants : [];
+}
+function hasLiveMedia(participants: any[], station: string) {
+  return participants.some(participant => {
+    const identity = String(participant.identity || '');
+    if (identity.startsWith('listener-') || identity.startsWith('monitor-') || identity.startsWith('egress-')) return false;
+    const tracks = Array.isArray(participant.tracks) ? participant.tracks.filter((track: any) => track.muted !== true) : [];
+    const hasAudio = tracks.some((track: any) => track.type === 'AUDIO' || track.type === 0);
+    const hasVideo = tracks.some((track: any) => track.type === 'VIDEO' || track.type === 1);
+    return station === 'mega_prime_tv' ? hasVideo : hasAudio;
+  });
+}
+async function markOffAir(admin: any, station: string, now: string) {
+  const output = await admin.from('station_output_sessions')
+    .upsert({ station, status: 'stopped', updated_at: now }, { onConflict: 'station' });
+  if (output.error) throw new Error('Could not clear stale station output status.');
+  const transmission = await admin.from('station_transmissions')
+    .update({ status: 'off_air', ended_at: now })
+    .eq('station', station).eq('status', 'on_air');
+  if (transmission.error) throw new Error('Could not clear stale public transmission status.');
+}
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -17,7 +72,6 @@ Deno.serve(async req => {
   try {
     const bearer = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
     if (!bearer) return reply(401, { error: 'Sign in required.' });
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -49,73 +103,81 @@ Deno.serve(async req => {
       return reply(403, { error: 'An active assigned broadcaster, Director, or Manager is required.' });
     }
 
+    const livekitKey = Deno.env.get('LIVEKIT_API_KEY');
+    const livekitSecret = Deno.env.get('LIVEKIT_API_SECRET');
+    const livekitUrl = Deno.env.get('LIVEKIT_URL');
+    if (!livekitKey || !livekitSecret || !livekitUrl?.startsWith('wss://')) {
+      return reply(503, { error: 'Live media service is not configured.' });
+    }
+
+    const room = 'station-live-' + station;
+    const participants = await listParticipants(livekitUrl, livekitKey, livekitSecret, room);
+    const live = hasLiveMedia(participants, station);
+    const now = new Date().toISOString();
     const { data: current, error: currentError } = await admin
       .from('station_output_sessions')
-      .select('station,status,started_at')
+      .select('station, status, started_at')
       .eq('station', station)
       .maybeSingle();
     if (currentError) return reply(500, { error: 'Output session table is unavailable.' });
+    const { data: transmission, error: txReadError } = await admin
+      .from('station_transmissions')
+      .select('id, status')
+      .eq('station', station)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (txReadError) return reply(500, { error: 'Could not read public station status.' });
 
     if (action === 'status') {
-      return reply(200, { ok: true, status: current?.status === 'active' ? 'active' : 'stopped' });
+      if (!live || current?.status !== 'active' || transmission?.status !== 'on_air') {
+        if (current?.status === 'active' || transmission?.status === 'on_air') await markOffAir(admin, station, now);
+        return reply(200, { ok: true, status: 'stopped', has_live_media: live });
+      }
+      return reply(200, { ok: true, status: 'active', has_live_media: true });
     }
 
-    const now = new Date().toISOString();
     if (action === 'start') {
-      if (current?.status === 'active') {
-        return reply(409, { error: 'This station is already marked ON AIR.' });
+      if (!live) {
+        if (current?.status === 'active' || transmission?.status === 'on_air') await markOffAir(admin, station, now);
+        return reply(409, {
+          error: station === 'mega_prime_tv'
+            ? 'No live TV camera is publishing yet. Connect the TV Studio camera first.'
+            : 'No live radio audio is publishing yet. Connect the Radio Studio microphone and programme mix first.'
+        });
       }
+      if (current?.status === 'active' && transmission?.status === 'on_air') {
+        return reply(409, { error: 'This station is already ON AIR.' });
+      }
+      const layout = ['studio-grid', 'reporter-side-by-side', 'reporter-full'].includes(body.layout)
+        ? body.layout : 'studio-grid';
+      const lowerThird = typeof body.lower_third === 'string' ? body.lower_third.trim().slice(0, 120) : '';
+      const programmeTitle = typeof body.programme_title === 'string' ? body.programme_title.trim().slice(0, 100) : '';
+      const presenterName = typeof body.presenter_name === 'string' ? body.presenter_name.trim().slice(0, 80) : '';
+      const ticker = typeof body.ticker === 'string' ? body.ticker.trim().slice(0, 240) : '';
+
       const { error: saveError } = await admin.from('station_output_sessions').upsert({
-        station,
-        egress_id: null,
-        status: 'active',
-        started_by: user.id,
-        started_at: now,
-        updated_at: now
+        station, egress_id: null, status: 'active', started_by: user.id,
+        started_at: now, updated_at: now
       }, { onConflict: 'station' });
       if (saveError) return reply(500, { error: 'Could not save station output status.' });
 
-      const { data: transmission, error: txError } = await admin
-        .from('station_transmissions')
-        .select('id')
-        .eq('station', station)
-        .eq('status', 'on_air')
-        .maybeSingle();
-      if (txError) return reply(500, { error: 'Could not update public station status.' });
+      const metadata = {
+        status: 'on_air', stream_url: null, started_by: user.id, started_at: now, ended_at: null,
+        tv_layout: layout, lower_third: lowerThird, programme_title: programmeTitle,
+        presenter_name: presenterName, ticker
+      };
       if (transmission?.id) {
-        const { error } = await admin.from('station_transmissions').update({
-          status: 'on_air',
-          stream_url: null,
-          started_by: user.id,
-          started_at: now,
-          ended_at: null
-        }).eq('id', transmission.id);
-        if (error) return reply(500, { error: 'Station was marked on air, but public status could not be refreshed.' });
+        const { error } = await admin.from('station_transmissions').update(metadata).eq('id', transmission.id);
+        if (error) return reply(500, { error: 'Output is active, but public station metadata could not be saved.' });
       } else {
-        const { error } = await admin.from('station_transmissions').insert({
-          station,
-          started_by: user.id,
-          status: 'on_air',
-          stream_url: null,
-          started_at: now
-        });
+        const { error } = await admin.from('station_transmissions').insert({ station, ...metadata });
         if (error) return reply(500, { error: 'Could not create public station transmission status.' });
       }
-      return reply(200, { ok: true, status: 'active', transport: 'livekit-webrtc' });
+      return reply(200, { ok: true, status: 'active', transport: 'livekit-webrtc', has_live_media: true });
     }
 
-    if (current?.status !== 'active') return reply(409, { error: 'This station is already OFF AIR.' });
-    const { error: outputError } = await admin.from('station_output_sessions').update({
-      status: 'stopped',
-      updated_at: now
-    }).eq('station', station);
-    if (outputError) return reply(500, { error: 'Could not save station output stop status.' });
-
-    const { error: txError } = await admin.from('station_transmissions').update({
-      status: 'off_air',
-      ended_at: now
-    }).eq('station', station).eq('status', 'on_air');
-    if (txError) return reply(500, { error: 'Station was stopped, but public status could not be updated.' });
+    await markOffAir(admin, station, now);
     return reply(200, { ok: true, status: 'stopped', transport: 'livekit-webrtc' });
   } catch (error) {
     return reply(500, { error: error instanceof Error ? error.message : 'Unable to control station output.' });
