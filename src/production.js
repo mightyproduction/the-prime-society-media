@@ -148,7 +148,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     uploadSongs.disabled=true;let items=Array.isArray(pl.media_items)?[...pl.media_items]:[],done=0;const failures=[];
     try{
      for(const file of files){
-      if(!file.type?.startsWith('audio/')&&!/\\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
+      if(!file.type?.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
       if(playlistMessage)playlistMessage.textContent='Uploading '+file.name+'…';
       const storage=db.storage.from('station-media');
@@ -173,7 +173,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     const files=[...(e.target.files||[])];if(!files.length)return;directFiles.disabled=true;let done=0;const failures=[];
     try{
      for(const file of files){
-      if(!file.type?.startsWith('audio/')&&!/\\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
+      if(!file.type?.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|ogg|flac|opus)$/i.test(file.name)){failures.push(file.name+': not a supported audio file');continue;}
       const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=p().id+'/'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))+'/'+safe;
       if(directMessage)directMessage.textContent='Uploading '+file.name+' to the station library…';
       const storage=db.storage.from('station-media'),uploaded=await storage.upload(path,file,{contentType:file.type||'audio/mpeg',cacheControl:'3600',upsert:false});
