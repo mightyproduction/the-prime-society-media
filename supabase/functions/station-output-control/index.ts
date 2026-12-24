@@ -153,9 +153,11 @@ Deno.serve(async req => {
       const programmeTitle = typeof body.programme_title === 'string' ? body.programme_title.trim().slice(0, 100) : '';
       const presenterName = typeof body.presenter_name === 'string' ? body.presenter_name.trim().slice(0, 80) : '';
       const ticker = typeof body.ticker === 'string' ? body.ticker.trim().slice(0, 240) : '';
+      const tickerLabel = typeof body.ticker_label === 'string' ? body.ticker_label.trim().slice(0, 32) : '';
+      const tickerLabel = typeof body.ticker_label === 'string' ? body.ticker_label.trim().slice(0, 32) : '';
       const { error } = await admin.from('station_transmissions').update({
         tv_layout: layout, lower_third: lowerThird, programme_title: programmeTitle,
-        presenter_name: presenterName, ticker
+        presenter_name: presenterName, ticker, ticker_label: tickerLabel
       }).eq('id', transmission.id);
       if (error) return reply(500, { error: 'Could not update TV headlines and graphics.' });
       return reply(200, { ok: true, status: 'active', graphics_updated: true });
@@ -189,7 +191,7 @@ Deno.serve(async req => {
       const metadata = {
         status: 'on_air', stream_url: null, started_by: user.id, started_at: now, ended_at: null,
         tv_layout: layout, lower_third: lowerThird, programme_title: programmeTitle,
-        presenter_name: presenterName, ticker
+        presenter_name: presenterName, ticker, ticker_label: tickerLabel
       };
       if (transmission?.id) {
         const { error } = await admin.from('station_transmissions').update(metadata).eq('id', transmission.id);
