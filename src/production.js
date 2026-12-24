@@ -1,6 +1,6 @@
 export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
- let mic=null,camera=null,audioCtx=null,micGain=null,musicGain=null,musicEl=null,station='',sessions=[],monitor=[],notice='',loaded=false;
+ let mic=null,camera=null,audioCtx=null,micGain=null,musicGain=null,musicEl=null,station='',sessions=[],monitor=[],notice='',sessionsLoaded=false,monitorLoaded=false;
  const p=()=>getProfile(),roles=()=>p()?.active?[p().role,...(p().additional_roles||[])]:[];
  const manager=()=>roles().some(x=>['director','manager'].includes(x));
  const canBroadcast=()=>roles().includes('broadcaster');
@@ -47,12 +47,12 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    document.querySelector('#tv-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],v=document.querySelector('#tv-upload-preview');if(f&&v)v.src=URL.createObjectURL(f);});
   }
   if(mode==='reporter'){
-   db.from('production_sessions').select('*').order('created_at',{ascending:false}).then(({data,error})=>{sessions=data||[];if(error)notice=error.message;refresh();});
-   const f=document.querySelector('#report-request');if(f)f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f),payload={station:d.get('station'),location:String(d.get('location')).trim(),contribution_url:d.get('contribution_url')||null,created_by:p().id,status:'requested'};const {error}=await db.from('production_sessions').insert(payload);notice=error?error.message:'Reporter connection request submitted.';if(!error)sessions=[];refresh();};
+   if(!sessionsLoaded){sessionsLoaded=true;db.from('production_sessions').select('*').order('created_at',{ascending:false}).then(({data,error})=>{sessions=data||[];if(error)notice=error.message;refresh();});}
+   const f=document.querySelector('#report-request');if(f)f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f),payload={station:d.get('station'),location:String(d.get('location')).trim(),contribution_url:d.get('contribution_url')||null,created_by:p().id,status:'requested'};const {error}=await db.from('production_sessions').insert(payload);notice=error?error.message:'Reporter connection request submitted.';if(!error){sessions=[];sessionsLoaded=false;}refresh();};
    document.querySelectorAll('.session-status').forEach(b=>b.onclick=async()=>{const {error}=await db.from('production_sessions').update({status:b.dataset.status,updated_at:new Date().toISOString()}).eq('id',b.dataset.id);notice=error?error.message:'Connection status updated.';refresh();});
   }
   if(mode==='monitor'){
-   db.from('station_transmissions').select('station,status,started_at,stream_url').eq('status','on_air').then(async a=>{const b=await db.from('production_sessions').select('station,status,location,created_at').in('status',['requested','connected']);monitor=a.data||[];const el=document.querySelector('#management-monitor');if(el)el.innerHTML=ids.map(s=>'<article><h3>'+esc(name(s))+'</h3><p>'+((monitor.find(x=>x.station===s)?.status)||'OFF AIR')+'</p><p>Reporter links: '+(b.data||[]).filter(x=>x.station===s).map(x=>esc(x.location)+' ('+esc(x.status)+')').join(', ')+'</p></article>').join('');});
+   if(!monitorLoaded){monitorLoaded=true;db.from('station_transmissions').select('station,status,started_at,stream_url').eq('status','on_air').then(async a=>{const b=await db.from('production_sessions').select('station,status,location,created_at').in('status',['requested','connected']);monitor=a.data||[];const el=document.querySelector('#management-monitor');if(el)el.innerHTML=ids.map(s=>'<article><h3>'+esc(name(s))+'</h3><p>'+((monitor.find(x=>x.station===s)?.status)||'OFF AIR')+'</p><p>Reporter links: '+(b.data||[]).filter(x=>x.station===s).map(x=>esc(x.location)+' ('+esc(x.status)+')').join(', ')+'</p></article>').join('');});}
   }
  }
  return {view,bind,stop};
