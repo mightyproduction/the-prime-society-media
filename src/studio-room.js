@@ -30,11 +30,12 @@ export function createStudioRoom({getDb,getProfile,esc,refresh,getStations}) {
  function attach(track,publication){
   const el=track.attach();el.dataset.studioRemote='true';
   if(track.kind===Track.Kind.Video){el.autoplay=true;el.playsInline=true;el.controls=false;el.style.width='100%';el.style.maxWidth='560px';el.style.borderRadius='12px';const card=document.createElement('div');card.className='studio-video-tile';card.dataset.studioRemote='true';const label=document.createElement('p');label.textContent=publication?.trackName||'Broadcaster camera';card.append(label,el);document.querySelector('#room-video-grid')?.append(card);}
-  else {el.autoplay=true;el.style.display='none';document.querySelector('#room-audio')?.append(el);}
+  else {el.autoplay=true;el.style.display='none';document.body.append(el);el.play?.().catch(()=>{});}
  }
  function bind(route){
   const id=route.startsWith('studio-room/')?route.split('/')[1]:'';
-  if(!allowed(id)){if(station||room||busy){close();status='';}return;}
+  if(!id){return;}
+  if(!allowed(id)){return;}
   if(station!==id||owner!==getProfile().id){close();station=id;owner=getProfile().id;status='';}
   const join=document.querySelector('#room-join');
   if(join)join.onclick=async()=>{
@@ -64,5 +65,5 @@ export function createStudioRoom({getDb,getProfile,esc,refresh,getStations}) {
   if(leave)leave.onclick=()=>{close();station=id;owner=getProfile().id;status='Left collaboration room.';refresh();};
   count();
  }
- return {view,bind};
+ return {view,bind,stop:close};
 }
