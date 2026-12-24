@@ -30,7 +30,7 @@ Deno.serve(async req=>{
    const {data,error}=await admin.auth.admin.createUser({email,password:b.password,email_confirm:true});
    if(error||!data.user)return reply(400,{error:error?.message||'Account creation failed.'});
    const {error:pe}=await admin.from('profiles').upsert({id:data.user.id,full_name:name,role:b.role,additional_roles:b.additional_roles.filter((x:string)=>x!==b.role),stations:b.stations,active:true},{onConflict:'id'});
-   if(pe){const rollback=await admin.auth.admin.deleteUser(data.user.id);return reply(500,{error:rollback.error?'Profile creation and cleanup failed; contact the administrator.':'Profile creation failed; account creation was rolled back.'});}
+   if(pe){const rollback=await admin.auth.admin.deleteUser(data.user.id);return reply(500,{error:rollback.error?`Profile creation failed (${pe.message}); account cleanup also failed (${rollback.error.message}). Contact the administrator.`:`Profile creation failed (${pe.message}); account creation was rolled back.`});}
    return reply(200,{ok:true,id:data.user.id});
   }
   if(b.action==='update'){
