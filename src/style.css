@@ -26,3 +26,5 @@ audio{width:100%;margin:12px 0;accent-color:#d91c28}
 #stream-status{padding:12px 14px;background:#171717;border-left:4px solid var(--prime-red);border-radius:7px;color:#f4d6d8}
 footer{background:#080808;border-top:1px solid #3c2427;color:#aaa}
 @media(max-width:600px){main{padding-top:18px;padding-bottom:34px}.hero:not(.hero-home){padding:24px 18px;margin:4px 0 20px}article{padding:17px}.hero-home h1{font-size:clamp(38px,10vw,56px)}}
+
+.mic-indicator{display:inline-flex;margin:10px 0;padding:7px 12px;border-radius:999px;font-weight:800;font-size:12px;letter-spacing:.8px}.mic-on{background:#123b24;color:#7df0a8;border:1px solid #287849}.mic-off{background:#43191d;color:#ff9ba2;border:1px solid #9b303a}.broadcast-station-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.broadcast-station-grid article{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.broadcast-station-grid .action,.broadcast-station-grid .secondary-action{margin:0}
