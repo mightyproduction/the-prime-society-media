@@ -30,7 +30,7 @@ Deno.serve(async req=>{
   }
   const key=Deno.env.get('LIVEKIT_API_KEY'),secret=Deno.env.get('LIVEKIT_API_SECRET'),ws=Deno.env.get('LIVEKIT_URL');
   if(!key||!secret||!ws?.startsWith('wss://'))return reply(503,{error:'LiveKit service is not configured.'});
-  const room='broadcasters-'+session.station,identity='reporter-'+session.id,now=Math.floor(Date.now()/1000);
+  const room='station-live-'+session.station,identity='reporter-'+session.id,now=Math.floor(Date.now()/1000);
   if(action==='disconnect'){
    const adminToken=await sign(key,secret,{iss:key,sub:'prime-society-reporter-control',nbf:now-5,exp:now+120,video:{room,roomAdmin:true}});
    try{await removeParticipant(ws,adminToken,room,identity);}catch(e){if(!(e instanceof Error&&/not found|does not exist/i.test(e.message)))throw e;}
