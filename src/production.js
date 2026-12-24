@@ -12,7 +12,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';
  const pref=(key,fallback)=>{try{return localStorage.getItem('prime-studio-'+key)??String(fallback)}catch{return String(fallback)}};
  const savePref=(key,value)=>{try{localStorage.setItem('prime-studio-'+key,String(value))}catch{}};
- const audioElement=()=>{if(!musicEl){musicEl=new Audio();musicEl.controls=true;musicEl.preload='auto';musicEl.style.width='100%';musicEl.id='prime-persistent-music';document.body.append(musicEl);}else if(!musicEl.isConnected)document.body.append(musicEl);return musicEl;};
+ const audioElement=()=>{if(!musicEl){musicEl=new Audio();musicEl.controls=false;musicEl.preload='auto';musicEl.style.width='100%';musicEl.id='prime-persistent-music';document.body.append(musicEl);}else if(!musicEl.isConnected)document.body.append(musicEl);return musicEl;};
  async function responseError(error,data,fallback='Request failed.'){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||fallback;}
  async function programmeOptions(station,selectId,titleId,presenterId){
   const select=document.querySelector('#'+selectId);if(!select)return;
@@ -152,7 +152,6 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    });
    document.querySelector('#radio-playlist-pause')?.addEventListener('click',()=>{if(musicEl?.paused){musicEl.play().catch(()=>{});}else musicEl?.pause();});
    document.querySelector('#radio-playlist-next')?.addEventListener('click',()=>playPlaylistItem(playlistPlayIndex+1));
-   const playlistTracklist=document.createElement('p');playlistTracklist.id='radio-playlist-tracklist';document.querySelector('#radio-playlist-message')?.after(playlistTracklist);
 
    const start=document.querySelector('#radio-start');if(start)start.onclick=async()=>{
     start.disabled=true;notice='';
