@@ -104,9 +104,13 @@ function render() {
  else if(route.startsWith('station/')) {
   const id=route.split('/')[1], s=settings.find(x=>x.station===id)||stations.find(x=>x.station===id);
   content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article><h2>Listen / Watch</h2><p id="stream-status">Checking station transmission…</p><div id="player"></div></article>`:'<p>Station not found.</p>';
+
+ } else if(route==='manage/programmes' || route.startsWith('manage/programmes/')) {
+  const scheduleRoute=route.replace(/^manage\/programmes/, 'schedule');
+  content=management()?schedule.view(scheduleRoute,true):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
  } else if(route==='manage' || route.startsWith('manage/')) {
   content=management()?admin.view(route):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
- } else if(route==='manage/programmes' || route.startsWith('manage/programmes/')) {\n  const scheduleRoute=route.replace(/^manage\\/programmes/, 'schedule');\n  content=management()?schedule.view(scheduleRoute,true):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';\n } else if(route==='output') {
+ } else if(route==='output') {
   content=output.view();
  } else if(route==='schedule'||route.startsWith('schedule/')) {
   content=schedule.view(route);
