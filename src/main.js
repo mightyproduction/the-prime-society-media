@@ -132,7 +132,8 @@ function render() {
   else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a> <a class="action" href="#manage/staff">Manage staff</a> <a class="action" href="#manage/staff/new">Create staff account</a> <a class="action" href="#production/monitor">Live monitor</a> <a class="action" href="#output">Public station output</a></p>':''}<p><a class="action" href="#library">Station media library</a> <a class="action" href="#schedule">Programme schedule & rundown</a></p><div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio','Quick Radio Studio','Quick TV Studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2>${x==='Broadcaster studio'?'<a class="action" href="#studio">Open studio</a>':x==='Quick Radio Studio'?'<a class="action" href="#production/radio">Open radio mixer</a>':x==='Quick TV Studio'?'<a class="action" href="#production/tv">Open TV studio</a>':x==='Reporter desk'?'<a class="action" href="#production/reporter">Open workspace</a>':`<a class="action" href="#newsroom/anchor">Open workspace</a>`}</article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
  } else content='<p>Page not found.</p>';
  root.innerHTML=header()+`<main>${message?`<p role="alert" class="notice">${esc(message)}</p>`:''}${content}</main><footer>The Prime Society · Radio · Television · Entertainment</footer>`;
- if((route==='manage' || (route.startsWith('manage/')&&!route.startsWith('manage/programmes'))) && management()) admin.bind(route);\n if((route==='manage/programmes' || route.startsWith('manage/programmes/')) && management()) schedule.bind(route.replace(/^manage\\/programmes/, 'schedule'),true);
+ if((route==='manage' || (route.startsWith('manage/')&&!route.startsWith('manage/programmes'))) && management()) admin.bind(route);
+ if((route==='manage/programmes' || route.startsWith('manage/programmes/')) && management()) schedule.bind(route.replace(/^manage\\/programmes/, 'schedule'),true);
  if(route==='newsroom'||route.startsWith('newsroom/')) newsroom.bind(route);
  if(route==='library'||route.startsWith('library/')) library.bind(route);
  studio.bind(route);
@@ -140,7 +141,9 @@ function render() {
  production.bind(route);
  if(route==='output') output.bind();
  if(route==='schedule'||route.startsWith('schedule/')) schedule.bind(route,false);
- const navToggle=document.querySelector('#nav-toggle'),siteNav=document.querySelector('#site-nav');\n if(navToggle&&siteNav)navToggle.onclick=()=>{const open=siteNav.classList.toggle('site-nav-open');navToggle.setAttribute('aria-expanded',String(open));};\n const form=document.querySelector('#login');
+ const navToggle=document.querySelector('#nav-toggle'),siteNav=document.querySelector('#site-nav');
+ if(navToggle&&siteNav)navToggle.onclick=()=>{const open=siteNav.classList.toggle('site-nav-open');navToggle.setAttribute('aria-expanded',String(open));};
+ const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
  if(route.startsWith('station/')) {const id=route.split('/')[1];if(stations.some(s=>s.station===id)&&db)mountPublicPlayer(id);}
