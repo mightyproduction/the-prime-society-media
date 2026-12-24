@@ -1,6 +1,7 @@
 import { createStudioRoom } from './studio-room.js';
 import { createProduction } from './production.js';
 import { createOutput } from './output.js';
+import { createSchedule } from './schedule.js';
 import { createStudio } from './studio.js';
 import { createLibrary } from './library.js';
 import { createNewsroom } from './newsroom.js';
@@ -66,6 +67,7 @@ const studio=createStudio({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>r
 const studioRoom=createStudioRoom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 const production=createProduction({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 const output=createOutput({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
+const schedule=createSchedule({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 let publicPages=[];
 function render() {
  stopPublicPlayer();
@@ -78,6 +80,8 @@ function render() {
   content=management()?admin.view(route):'<article><h1>Access denied</h1><a href="#portal">Staff portal</a></article>';
  } else if(route==='output') {
   content=output.view();
+ } else if(route==='schedule'||route.startsWith('schedule/')) {
+  content=schedule.view(route);
  } else if(route.startsWith('production/')) {
   content=production.view(route);
  } else if(route.startsWith('studio-room/')) {
@@ -93,7 +97,7 @@ function render() {
  } else if(route==='portal') {
   if(!session) content=`<section class="hero"><h1>Staff portal</h1><p>Sign in with your staff account.</p></section><article><form id="login"><label>Email<input type="email" name="email" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></article>`;
   else if(!profile || !profile.active) content='<article><h1>Staff access unavailable</h1><p>Contact your administrator.</p><button id="logout">Sign out</button></article>';
-  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a> <a class="action" href="#production/monitor">Live monitor</a> <a class="action" href="#output">Public station output</a></p>':''}<p><a class="action" href="#library">Station media library</a></p><div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio','Quick Radio Studio','Quick TV Studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2>${x==='Broadcaster studio'?'<a class="action" href="#studio">Open studio</a>':x==='Quick Radio Studio'?'<a class="action" href="#production/radio">Open radio mixer</a>':x==='Quick TV Studio'?'<a class="action" href="#production/tv">Open TV studio</a>':x==='Reporter desk'?'<a class="action" href="#production/reporter">Open workspace</a>':`<a class="action" href="#newsroom/anchor">Open workspace</a>`}</article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
+  else content=`<section class="hero"><div class="eyebrow">STAFF PORTAL</div><h1>${esc(profile.full_name)}</h1><p>Roles: ${esc(roles().join(', '))}</p><button id="logout">Sign out</button></section>${management()?'<p><a class="action" href="#manage">Open management dashboard</a> <a class="action" href="#production/monitor">Live monitor</a> <a class="action" href="#output">Public station output</a></p>':''}<p><a class="action" href="#library">Station media library</a> <a class="action" href="#schedule">Programme schedule & rundown</a></p><div class="cards">${(management()?[]:[]).concat(roles().includes('broadcaster')?['Broadcaster studio','Quick Radio Studio','Quick TV Studio']:[],roles().includes('news_anchor')?['News anchor studio']:[],roles().includes('reporter')?['Reporter desk']:[]).map(x=>`<article><h2>${esc(x)}</h2>${x==='Broadcaster studio'?'<a class="action" href="#studio">Open studio</a>':x==='Quick Radio Studio'?'<a class="action" href="#production/radio">Open radio mixer</a>':x==='Quick TV Studio'?'<a class="action" href="#production/tv">Open TV studio</a>':x==='Reporter desk'?'<a class="action" href="#production/reporter">Open workspace</a>':`<a class="action" href="#newsroom/anchor">Open workspace</a>`}</article>`).join('')}</div><article><h2>Assigned stations</h2><p>${esc((profile.stations||[]).join(', '))}</p></article>`;
  } else content='<p>Page not found.</p>';
  root.innerHTML=header()+`<main>${message?`<p role="alert" class="notice">${esc(message)}</p>`:''}${content}</main><footer>The Prime Society · Radio · Television · Entertainment</footer>`;
  if((route==='manage' || route.startsWith('manage/')) && management()) admin.bind(route);
@@ -103,6 +107,7 @@ function render() {
  studioRoom.bind(route);
  production.bind(route);
  if(route==='output') output.bind();
+ if(route==='schedule'||route.startsWith('schedule/')) schedule.bind(route);
  const form=document.querySelector('#login');
  if(form) form.onsubmit=async e=>{e.preventDefault(); if(!db){message='Supabase configuration is missing.';render();return;} const data=new FormData(form); const {error}=await db.auth.signInWithPassword({email:data.get('email'),password:data.get('password')}); if(error){message=error.message;render();} else {message=''; await loadSession();render();}};
  const logout=document.querySelector('#logout'); if(logout) logout.onclick=async()=>{if(db) await db.auth.signOut(); session=null;profile=null;message='';render();};
