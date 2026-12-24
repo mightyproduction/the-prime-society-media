@@ -94,6 +94,7 @@ function mountPublicPlayer(stationId){
   if(error){status.textContent='Live status is temporarily unavailable.';return;}
   if(!data){
    status.textContent='OFF AIR · This station is not broadcasting at the moment.';
+   const indicator=document.querySelector('#station-live-indicator');if(indicator)indicator.textContent='OFF AIR';
    const old=publicLiveRoom;publicLiveRoom=null;if(old)old.disconnect().catch(()=>{});
    holder.replaceChildren();tvStage=null;trackCount=0;return;
   }
@@ -102,6 +103,7 @@ function mountPublicPlayer(stationId){
    status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Waiting for the live programme media…');return;
   }
   status.textContent='ON AIR · Checking live programme media…';
+  const liveIndicator=document.querySelector('#station-live-indicator');if(liveIndicator)liveIndicator.textContent='ON AIR';
   const {data:access,error:accessError}=await db.functions.invoke('station-live-token',{body:{station:stationId,mode:'listener'}});
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
   if(accessError||!access?.token||!access?.url){
@@ -162,7 +164,7 @@ const roles = () => profile ? [profile.role, ...(profile.additional_roles || [])
 const management = () => profile?.active && ['director','manager'].includes(profile.role);
 function go(path) { if(location.hash.slice(1) === path) { route=path; render(); } else location.hash=path; }
 function header() { const siteLogo=publicPages.find(p=>p.slug==='home')?.content?.brand_logo||publicPages.find(p=>p.content?.brand_logo)?.content?.brand_logo; return `<header><a class="brand" href="#home">${siteLogo?`<img class="brand-logo" src="${esc(siteLogo)}" alt="The Prime Society logo">`:'<span class="mark">P</span>'}<span>The Prime Society<small>RADIO · TELEVISION · ENTERTAINMENT</small></span></a><button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav"><a href="#home">Home</a><a href="#stations">Stations</a><a href="#page/programmes">Programmes</a><a href="#page/presenters">Presenters</a><a href="#page/news">News</a><a href="#page/about">About</a><a href="#page/contact">Contact</a><a class="portal-link" href="#portal">Staff Portal</a></nav></header>`; }
-function stationCards() { return `<div class="cards">${stations.map(s=>{const v=settings.find(x=>x.station===s.station)||s;return `<article>${v.logo_url?`<img class="station-logo" src="${esc(v.logo_url)}" alt="${esc(v.station_name)} logo" loading="lazy">`:''}${v.display_photo?`<img class="station-art" src="${esc(v.display_photo)}" alt="${esc(v.station_name)}">`:``}<div class="eyebrow">${s.station==='mega_prime_tv'?'TELEVISION':'RADIO'}</div><h2>${esc(v.station_name)}</h2><p>${esc(v.description)}</p><a class="action" href="#station/${s.station}">Open station</a></article>`}).join('')}</div>`; }
+function stationCards() { return `<div class="cards">${stations.map(s=>{const v=settings.find(x=>x.station===s.station)||s;const pageLogo=publicPages.find(p=>p.slug===s.station.replaceAll('_','-'))?.content?.brand_logo;const logo=v.logo_url||pageLogo;return `<article>${logo?`<img class="station-logo" src="${esc(v.logo_url)}" alt="${esc(v.station_name)} logo" loading="lazy">`:''}${v.display_photo?`<img class="station-art" src="${esc(v.display_photo)}" alt="${esc(v.station_name)}">`:``}<div class="eyebrow">${s.station==='mega_prime_tv'?'TELEVISION':'RADIO'}</div><h2>${esc(v.station_name)}</h2><p>${esc(v.description)}</p><a class="action" href="#station/${s.station}">Open station</a></article>`}).join('')}</div>`; }
 const admin = createManagement({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getSettings:()=>settings,reloadSettings:async()=>{if(db){const r=await db.from('station_settings').select('*');if(!r.error)settings=r.data||[];}}});
 const newsroom=createNewsroom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
 const social=createSocial({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
