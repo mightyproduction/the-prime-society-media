@@ -53,7 +53,11 @@ Deno.serve(async req=>{
     let templateUrl:URL;
     try{templateUrl=new URL(raw);if(templateUrl.protocol!=='https:')throw new Error();}catch{return reply(503,{error:'TV_TEMPLATE_URL must be a valid HTTPS URL to tv-output-template.html.'});}
     const layout=['studio-grid','reporter-side-by-side','reporter-full'].includes(body.layout)?body.layout:'studio-grid';
-    const lower=typeof body.lower_third==='string'?body.lower_third.trim().slice(0,120):'';
+    let lower=typeof body.lower_third==='string'?body.lower_third.trim().slice(0,120):'';
+    if(!lower){
+     const {data:reporter}=await admin.from('production_sessions').select('location').eq('station','mega_prime_tv').eq('status','connected').order('updated_at',{ascending:false}).limit(1).maybeSingle();
+     lower=typeof reporter?.location==='string'?reporter.location.trim().slice(0,120):'';
+    }
     templateUrl.searchParams.set('tv_layout',layout);
     if(lower)templateUrl.searchParams.set('lower_third',lower);
     template={custom_base_url:templateUrl.href};
