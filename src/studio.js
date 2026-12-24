@@ -2,7 +2,7 @@ export function createStudio({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
  let station='',lists=[],media=[],loaded=false,loading=false,notice='',owner='',player=null,queue=[],index=-1,volume=0.8,epoch=0;
  const p=()=>getProfile();
- const allowed=()=>p()?.active && [p().role,...(p().additional_roles||[])].includes('broadcaster');
+ const allowed=()=>p()?.active && (['director','manager'].includes(p().role)||[p().role,...(p().additional_roles||[])].includes('broadcaster'));
  const stations=()=>ids.filter(x=>(p()?.stations||[]).includes(x));
  const name=id=>getStations().find(x=>x.station===id)?.station_name||id;
  const link=(path,label)=>'<a class="action" href="#'+path+'">'+esc(label)+'</a>';
