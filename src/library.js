@@ -1,3 +1,4 @@
+import { uploadStationFile } from './media-upload.js';
 export function createLibrary({getDb,getProfile,esc,refresh,getStations}){
  const ids=['mega_prime_radio','midul_pes_radio','mega_prime_tv'];
  let items=[],folders=[],loaded=false,loading=false,notice='',userId=null;
@@ -46,7 +47,7 @@ export function createLibrary({getDb,getProfile,esc,refresh,getStations}){
    const kind=file.type?.startsWith('video/')?'video':file.type?.startsWith('audio/')?'audio':videoExt.includes(ext)?'video':audioExt.includes(ext)?'audio':'';
    if(!kind){notice='This file type is not supported. Choose MP3, M4A, WAV, OGG, MP4, MOV or WEBM.';refresh();return;}
    const status=up.querySelector('#media-upload-status'),button=up.querySelector('button');if(status)status.textContent='Uploading '+file.name+'…';
-   run(async()=>{const uuid=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);const path=p.id+'/'+uuid+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const bucket=db.storage.from('station-media');const contentType=file.type||(kind==='video'?(ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4'):(ext==='m4a'?'audio/mp4':ext==='wav'?'audio/wav':ext==='ogg'||ext==='oga'?'audio/ogg':ext==='flac'?'audio/flac':ext==='aac'?'audio/aac':ext==='opus'?'audio/opus':'audio/mpeg'));const a=await bucket.upload(path,file,{contentType,cacheControl:'3600',upsert:false});if(a.error)return a;
+   run(async()=>{const uuid=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);const path=p.id+'/'+uuid+'/'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const bucket=db.storage.from('station-media');const contentType=file.type||(kind==='video'?(ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':'video/mp4'):(ext==='m4a'?'audio/mp4':ext==='wav'?'audio/wav':ext==='ogg'||ext==='oga'?'audio/ogg':ext==='flac'?'audio/flac':ext==='aac'?'audio/aac':ext==='opus'?'audio/opus':'audio/mpeg'));const a=await uploadStationFile(db,path,file,contentType,percent=>{if(status)status.textContent='Uploading '+file.name+'… '+percent+'%';});if(a.error)return a;
     const b=await db.from('media_library').insert({station,title,uploaded_by:p.id,media_type:kind,file_url:path,folder_id:d.get('folder')||null,is_published:false});if(b.error){await bucket.remove([path]);return b;}return b;
    },button);
   };
