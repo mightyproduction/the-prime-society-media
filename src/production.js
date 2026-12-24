@@ -9,7 +9,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  const canBroadcast=()=>roles().includes('broadcaster'),canReport=()=>roles().includes('reporter');
  const assigned=id=>manager()||(p()?.stations||[]).includes(id);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
- const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';
+ const msg=()=>notice?'<p class="notice" role="status">'+esc(notice)+'</p>':'';\n async function responseError(error,data,fallback='Request failed.'){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||fallback;}
  async function programmeOptions(station,selectId,titleId,presenterId){
   const select=document.querySelector('#'+selectId);if(!select)return;
   const {data,error}=await getDb().from('station_programmes').select('id,title,presenter,starts_at,ends_at').eq('station',station).eq('published',true).order('starts_at',{ascending:true}).limit(40);
@@ -39,7 +39,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
  function stop(){stopRoom();stopMedia();stopPreviews();}
  async function getLiveToken(action,sessionId){
   const {data,error}=await getDb().functions.invoke('reporter-live-control',{body:{action,session_id:sessionId}});
-  if(error||!data?.token||!data?.url)throw new Error(data?.error||error?.message||'Reporter live service is not configured.');
+  if(error||!data?.token||!data?.url)throw new Error(await responseError(error,data,'Reporter live service is not configured.'));
   return data;
  }
  async function openReporter(sessionId){
@@ -88,7 +88,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     if(outputStatus)outputStatus.textContent=action==='start'?'Starting public radio output…':'Stopping public radio output…';
     try{
      const {data,error}=await db.functions.invoke('station-output-control',{body:{action,station:id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x))}});
-     if(error||data?.error)throw new Error(data?.error||error?.message||'Public radio output request failed.');
+     if(error||data?.error)throw new Error(await responseError(error,data,'Public radio output request failed.'));
      if(outputStatus)outputStatus.textContent=action==='start'?'ON AIR · Public radio output is running.':'OFF AIR · Public radio output has stopped.';
     }catch(err){if(outputStatus)outputStatus.textContent=err.message||'Public radio output request failed.';}
     finally{outputButtons.forEach(b=>b.disabled=false);}
@@ -104,7 +104,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     start.disabled=true;notice='';
     try{
      stopRoom();stopMedia();const sid=id||ids.find(x=>x!=='mega_prime_tv'&&assigned(x));
-     const {data,error}=await db.functions.invoke('station-live-token',{body:{station:sid,mode:'broadcaster'}});if(error||!data?.token)throw new Error(data?.error||'Broadcaster room service unavailable.');
+     const {data,error}=await db.functions.invoke('station-live-token',{body:{station:sid,mode:'broadcaster'}});if(error||!data?.token)throw new Error(await responseError(error,data,'Broadcaster room service unavailable.'));
      const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;
       mic=await navigator.mediaDevices.getUserMedia({audio:true});if(!audioCtx)audioCtx=new AudioContext();await audioCtx.resume();
       const dest=audioCtx.createMediaStreamDestination();micSource=audioCtx.createMediaStreamSource(mic);micGain=audioCtx.createGain();micGain.gain.value=Number(document.querySelector('#radio-mic')?.value||80)/100;micSource.connect(micGain);micGain.connect(dest);
@@ -128,7 +128,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
     if(statusEl)statusEl.textContent=action==='start'?'Starting public TV output…':'Stopping public TV output…';
     try{
      const {data,error}=await db.functions.invoke('station-output-control',{body:{action,station:'mega_prime_tv',layout:document.querySelector('#tv-live-layout')?.value||'studio-grid',lower_third:document.querySelector('#tv-live-lower')?.value||'',programme_title:document.querySelector('#tv-live-title')?.value||'',presenter_name:document.querySelector('#tv-live-presenter')?.value||'',ticker:document.querySelector('#tv-live-ticker')?.value||''}});
-     if(error||data?.error)throw new Error(data?.error||error?.message||'Public TV output request failed.');
+     if(error||data?.error)throw new Error(await responseError(error,data,'Public TV output request failed.'));
      if(statusEl)statusEl.textContent=action==='start'?'ON AIR · Public TV output is running.':'OFF AIR · Public TV output has stopped.';
     }catch(err){if(statusEl)statusEl.textContent=err.message||'Public TV output request failed.';}
     finally{outputButtons.forEach(b=>b.disabled=false);}
@@ -141,7 +141,7 @@ export function createProduction({getDb,getProfile,esc,refresh,getStations}){
    document.querySelector('#tv-public-start')?.addEventListener('click',()=>outputRequest('start'));
    document.querySelector('#tv-public-stop')?.addEventListener('click',()=>outputRequest('stop'));
    const start=document.querySelector('#tv-camera');if(start)start.onclick=async()=>{
-    start.disabled=true;try{stopRoom();stopMedia();const {data,error}=await db.functions.invoke('station-live-token',{body:{station:'mega_prime_tv',mode:'broadcaster'}});if(error||!data?.token)throw new Error(data?.error||'TV room service unavailable.');const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;camera=await navigator.mediaDevices.getUserMedia({video:true,audio:true});const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=camera;v.style.maxWidth='100%';document.querySelector('#camera-preview').replaceChildren(v);for(const t of camera.getTracks())await r.localParticipant.publishTrack(t,{name:t.kind==='video'?'programme-camera':'programme-audio',source:t.kind==='video'?Track.Source.Camera:Track.Source.Microphone});notice='TV camera and microphone are live in the production room.';refresh();}catch(e){stop();notice=e.message||'Camera/microphone unavailable.';refresh();}finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
+    start.disabled=true;try{stopRoom();stopMedia();const {data,error}=await db.functions.invoke('station-live-token',{body:{station:'mega_prime_tv',mode:'broadcaster'}});if(error||!data?.token)throw new Error(await responseError(error,data,'TV room service unavailable.'));const r=new Room({adaptiveStream:true,dynacast:true});await r.connect(data.url,data.token);room=r;camera=await navigator.mediaDevices.getUserMedia({video:true,audio:true});const v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=camera;v.style.maxWidth='100%';document.querySelector('#camera-preview').replaceChildren(v);for(const t of camera.getTracks())await r.localParticipant.publishTrack(t,{name:t.kind==='video'?'programme-camera':'programme-audio',source:t.kind==='video'?Track.Source.Camera:Track.Source.Microphone});notice='TV camera and microphone are live in the production room.';refresh();}catch(e){stop();notice=e.message||'Camera/microphone unavailable.';refresh();}finally{const b=document.querySelector('#tv-camera');if(b)b.disabled=false;}
    };
    const stopButton=document.querySelector('#tv-stop');if(stopButton)stopButton.onclick=()=>{stop();notice='TV camera transmission stopped.';refresh();};
    document.querySelector('#tv-file')?.addEventListener('change',e=>{const f=e.target.files?.[0],v=document.querySelector('#tv-upload-preview');if(f&&v)v.src=URL.createObjectURL(f);});
