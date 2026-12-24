@@ -12,11 +12,11 @@ Deno.serve(async req=>{
   const url=Deno.env.get('SUPABASE_URL')!,anon=Deno.env.get('SUPABASE_ANON_KEY')!,service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const token=req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
   if(!token)return reply(401,{error:'Sign in required.'});
-  const auth=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+  const auth=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:{user},error:authError}=await auth.auth.getUser(token);
   if(authError||!user)return reply(401,{error:'Invalid session.'});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:caller,error:ce}=await admin.from('profiles').select('role,active').eq('id',user.id).maybeSingle();
+  const {data:caller,error:ce}=await auth.from('profiles').select('role,active').eq('id',user.id).maybeSingle();
   if(ce||!caller?.active||!leaders.includes(caller.role))return reply(403,{error:'Management access required.'});
   const b=await req.json();
   const name=typeof b.full_name==='string'?b.full_name.trim():'';
