@@ -60,6 +60,12 @@ Deno.serve(async req=>{
     }
     templateUrl.searchParams.set('tv_layout',layout);
     if(lower)templateUrl.searchParams.set('lower_third',lower);
+    const programmeTitle=typeof body.programme_title==='string'?body.programme_title.trim().slice(0,100):'';
+    const presenterName=typeof body.presenter_name==='string'?body.presenter_name.trim().slice(0,80):'';
+    const ticker=typeof body.ticker==='string'?body.ticker.trim().slice(0,240):'';
+    if(programmeTitle)templateUrl.searchParams.set('programme_title',programmeTitle);
+    if(presenterName)templateUrl.searchParams.set('presenter_name',presenterName);
+    if(ticker)templateUrl.searchParams.set('ticker',ticker);
     template={custom_base_url:templateUrl.href};
    }else template={audio_only:true};
    const reqBody={room_name:'broadcasters-'+station,template,outputs:[{stream:{protocol:'RTMP',urls:[rtmp]}}]};
