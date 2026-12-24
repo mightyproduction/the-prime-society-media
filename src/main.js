@@ -39,12 +39,16 @@ function mountPublicPlayer(stationId){
   const grid=tvStage.querySelector('.tv-video-grid');
   const tiles=[...grid.querySelectorAll('.tv-video-tile')];
   const reporter=tiles.find(x=>x.dataset.reporter==='true');
+  const layout=['studio-grid','reporter-side-by-side','reporter-full'].includes(metadata.tv_layout)?metadata.tv_layout:'studio-grid';
+  tvStage.classList.remove('studio-grid','reporter-side-by-side','reporter-full');tvStage.classList.add(layout);
   tiles.forEach(x=>{x.style.display='';x.style.gridColumn='';x.style.gridRow='';});
-  if(metadata.tv_layout==='reporter-full'){
+  // A lone studio camera must occupy the entire screen, never half a split layout.
+  if(tiles.length===1){tiles[0].style.gridColumn='1 / -1';tiles[0].style.gridRow='1 / -1';return;}
+  if(layout==='reporter-full'){
    const focus=reporter||tiles[0];
    tiles.forEach(x=>{if(x!==focus)x.style.display='none';});
    if(focus){focus.style.gridColumn='1';focus.style.gridRow='1';}
-  }else if(metadata.tv_layout==='reporter-side-by-side'&&reporter){
+  }else if(layout==='reporter-side-by-side'&&reporter){
    reporter.style.gridColumn='1';reporter.style.gridRow='1 / span 3';
    tiles.filter(x=>x!==reporter).forEach(x=>{x.style.gridColumn='2';});
   }
@@ -54,7 +58,7 @@ function mountPublicPlayer(stationId){
   const layout=['studio-grid','reporter-side-by-side','reporter-full'].includes(metadata.tv_layout)?metadata.tv_layout:'studio-grid';
   tvStage=document.createElement('div');tvStage.className='tv-stage '+layout;
   const grid=document.createElement('div');grid.className='tv-video-grid';
-  const bug=document.createElement('div');bug.className='tv-station-bug';bug.textContent='MEGA PRIME TV';
+  const bug=document.createElement('div');bug.className='tv-station-bug';if(metadata.logo_url){const logo=document.createElement('img');logo.src=metadata.logo_url;logo.alt='Station logo';bug.append(logo);}else{bug.textContent='THE PRIME SOCIETY';}
   const programme=document.createElement('div');programme.className='tv-programme-overlay';
   const title=document.createElement('strong');title.textContent=metadata.programme_title||'';
   const presenter=document.createElement('span');presenter.textContent=metadata.presenter_name?'PRESENTED BY '+metadata.presenter_name.toUpperCase():'';
@@ -62,7 +66,7 @@ function mountPublicPlayer(stationId){
   const lower=document.createElement('div');lower.className='tv-lower-third';
   if(metadata.lower_third){const tag=document.createElement('small');tag.textContent='LIVE FROM';const place=document.createElement('strong');place.textContent=metadata.lower_third;lower.append(tag,place);}
   const ticker=document.createElement('div');ticker.className='tv-news-ticker';
-  if(metadata.ticker){const tag=document.createElement('strong');tag.textContent='NEWS UPDATE';const text=document.createElement('span');text.textContent=metadata.ticker;ticker.append(tag,text);}
+  if(metadata.ticker){if(metadata.ticker_label){const tag=document.createElement('strong');tag.textContent=metadata.ticker_label;ticker.append(tag);}const text=document.createElement('span');text.textContent=metadata.ticker;ticker.append(text);}
   tvStage.append(grid,bug,programme,lower,ticker);holder.replaceChildren(tvStage);
   return tvStage;
  }
@@ -79,13 +83,13 @@ function mountPublicPlayer(stationId){
   const lower=tvStage.querySelector('.tv-lower-third');
   if(lower){lower.replaceChildren();if(metadata.lower_third){const tag=document.createElement('small');tag.textContent='LIVE FROM';const place=document.createElement('strong');place.textContent=metadata.lower_third;lower.append(tag,place);}lower.style.display=metadata.lower_third?'flex':'none';}
   const ticker=tvStage.querySelector('.tv-news-ticker');
-  if(ticker){ticker.replaceChildren();if(metadata.ticker){const tag=document.createElement('strong');tag.textContent='NEWS UPDATE';const text=document.createElement('span');text.textContent=metadata.ticker;ticker.append(tag,text);}ticker.style.display=metadata.ticker?'flex':'none';}
+  if(ticker){ticker.replaceChildren();if(metadata.ticker){if(metadata.ticker_label){const tag=document.createElement('strong');tag.textContent=metadata.ticker_label;ticker.append(tag);}const text=document.createElement('span');text.textContent=metadata.ticker;ticker.append(text);}ticker.style.display=metadata.ticker?'flex':'none';}
  }
  const refreshPlayer=async()=>{
   if(route!=='station/'+stationId||request!==publicStationRequest)return;
   const status=document.querySelector('#stream-status'),holder=document.querySelector('#player');
   if(!status||!holder||!db)return;
-  const {data,error}=await db.from('station_transmissions').select('id,status,tv_layout,lower_third,programme_title,presenter_name,ticker').eq('station',stationId).eq('status','on_air').order('started_at',{ascending:false}).limit(1).maybeSingle();
+  const {data,error}=await db.from('station_transmissions').select('id,status,tv_layout,lower_third,programme_title,presenter_name,ticker,ticker_label').eq('station',stationId).eq('status','on_air').order('started_at',{ascending:false}).limit(1).maybeSingle();
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
   if(error){status.textContent='Live status is temporarily unavailable.';return;}
   if(!data){
@@ -94,7 +98,7 @@ function mountPublicPlayer(stationId){
    holder.replaceChildren();tvStage=null;trackCount=0;return;
   }
   if(publicLiveRoom){
-   if(isTv){metadata={tv_layout:data.tv_layout||'studio-grid',lower_third:data.lower_third||'',programme_title:data.programme_title||'',presenter_name:data.presenter_name||'',ticker:data.ticker||''};updateTvStageGraphics();}
+   if(isTv){metadata={...metadata,tv_layout:data.tv_layout||'studio-grid',lower_third:data.lower_third||'',programme_title:data.programme_title||'',presenter_name:data.presenter_name||'',ticker:data.ticker||'',ticker_label:data.ticker_label||''};updateTvStageGraphics();arrangeTv();}
    status.textContent='ON AIR · '+(trackCount?'Receiving live '+(isTv?'television picture.':'radio audio.'):'Waiting for the live programme media…');return;
   }
   status.textContent='ON AIR · Checking live programme media…';
@@ -157,7 +161,7 @@ const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const roles = () => profile ? [profile.role, ...(profile.additional_roles || [])] : [];
 const management = () => profile?.active && ['director','manager'].includes(profile.role);
 function go(path) { if(location.hash.slice(1) === path) { route=path; render(); } else location.hash=path; }
-function header() { return `<header><a class="brand" href="#home">${publicPages.find(p=>p.slug==='home')?.content?.brand_logo?`<img class="brand-logo" src="${esc(publicPages.find(p=>p.slug==='home').content.brand_logo)}" alt="The Prime Society logo">`:'<span class="mark">P</span>'}<span>The Prime Society<small>RADIO · TELEVISION · ENTERTAINMENT</small></span></a><button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav"><a href="#home">Home</a><a href="#stations">Stations</a><a href="#page/programmes">Programmes</a><a href="#page/presenters">Presenters</a><a href="#page/news">News</a><a href="#page/about">About</a><a href="#page/contact">Contact</a><a class="portal-link" href="#portal">Staff Portal</a></nav></header>`; }
+function header() { const siteLogo=publicPages.find(p=>p.slug==='home')?.content?.brand_logo||publicPages.find(p=>p.content?.brand_logo)?.content?.brand_logo; return `<header><a class="brand" href="#home">${siteLogo?`<img class="brand-logo" src="${esc(siteLogo)}" alt="The Prime Society logo">`:'<span class="mark">P</span>'}<span>The Prime Society<small>RADIO · TELEVISION · ENTERTAINMENT</small></span></a><button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav"><a href="#home">Home</a><a href="#stations">Stations</a><a href="#page/programmes">Programmes</a><a href="#page/presenters">Presenters</a><a href="#page/news">News</a><a href="#page/about">About</a><a href="#page/contact">Contact</a><a class="portal-link" href="#portal">Staff Portal</a></nav></header>`; }
 function stationCards() { return `<div class="cards">${stations.map(s=>{const v=settings.find(x=>x.station===s.station)||s;return `<article>${v.logo_url?`<img class="station-logo" src="${esc(v.logo_url)}" alt="${esc(v.station_name)} logo" loading="lazy">`:''}${v.display_photo?`<img class="station-art" src="${esc(v.display_photo)}" alt="${esc(v.station_name)}">`:``}<div class="eyebrow">${s.station==='mega_prime_tv'?'TELEVISION':'RADIO'}</div><h2>${esc(v.station_name)}</h2><p>${esc(v.description)}</p><a class="action" href="#station/${s.station}">Open station</a></article>`}).join('')}</div>`; }
 const admin = createManagement({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getSettings:()=>settings,reloadSettings:async()=>{if(db){const r=await db.from('station_settings').select('*');if(!r.error)settings=r.data||[];}}});
 const newsroom=createNewsroom({getDb:()=>db,getProfile:()=>profile,esc,refresh:()=>render(),getStations:()=>settings.length?settings:stations});
@@ -175,7 +179,7 @@ function render() {
   else if(route==='stations') content=`<section class="hero"><div class="eyebrow">THE PRIME SOCIETY</div><h1>Our stations</h1><p>Radio and television, brought together in one place.</p></section>${stationCards()}`;
  else if(route.startsWith('station/')) {
   const id=route.split('/')[1], s=settings.find(x=>x.station===id)||stations.find(x=>x.station===id);
-  content=s?`<section class="hero"><div class="eyebrow">STATION</div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article>${s.logo_url?`<img class="station-logo" src="${esc(s.logo_url)}" alt="Station logo">`:``}${s.display_photo?`<img class="station-art" src="${esc(s.display_photo)}" alt="${esc(s.station_name)}">`:``}${s.headline?`<div class="station-headline"><strong>HEADLINE</strong> ${esc(s.headline)}</div>`:``}<h2>Listen / Watch</h2><p id="stream-status">Checking station transmission…</p><div id="player"></div></article>`:'<p>Station not found.</p>';
+  content=s?`<section class="hero station-hero">${s.display_photo?`<img class="station-art station-hero-photo" src="${esc(s.display_photo)}" alt="${esc(s.station_name)}">`:`` }<div class="eyebrow">STATION · <span id="station-live-indicator">CHECKING LIVE STATUS</span></div><h1>${esc(s.station_name)}</h1><p>${esc(s.description)}</p></section><article>${s.logo_url?`<img class="station-logo" src="${esc(s.logo_url)}" alt="Station logo">`:``}${s.headline?`<div class="station-headline"><strong>HEADLINE</strong> ${esc(s.headline)}</div>`:``}<h2>Listen / Watch</h2><p id="stream-status">Checking station transmission…</p><div id="player"></div></article>`:'<p>Station not found.</p>';
 
  } else if(route==='manage/programmes' || route.startsWith('manage/programmes/')) {
   const scheduleRoute=route.replace(/^manage\/programmes/, 'schedule');
