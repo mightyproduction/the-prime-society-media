@@ -4,6 +4,7 @@ export function createStaff({getDb,getProfile,esc,refresh}) {
  let rows=[],loaded=false,loading=false,notice='';
  const allowed=()=>getProfile()?.active && ['director','manager'].includes(getProfile()?.role);
  const link=(path,label)=>'<a class="action" href="#'+path+'">'+esc(label)+'</a>';
+ const area=(label,name,value='')=>'<label>'+esc(label)+'<textarea name="'+name+'" rows="4">'+esc(value)+'</textarea></label>';
  const field=(label,name,value='',type='text',required=false)=>'<label>'+esc(label)+'<input type="'+type+'" name="'+name+'" value="'+esc(value)+'" '+(required?'required':'')+(type==='password'?' minlength="12" maxlength="128" autocomplete="new-password"':'')+'></label>';
  const checks=(label,name,values,selected)=>'<fieldset><legend>'+esc(label)+'</legend>'+values.map(v=>'<label><input class="check" type="checkbox" name="'+name+'" value="'+v+'" '+(selected.includes(v)?'checked':'')+'> '+esc(v.replaceAll('_',' '))+'</label>').join('')+'</fieldset>';
  function view(part){
@@ -18,7 +19,7 @@ export function createStaff({getDb,getProfile,esc,refresh}) {
   if(protectedLeader)return out+'<h1>'+esc(p.full_name)+'</h1><p>Leadership account · '+esc(p.role)+'</p><p>Only the director can edit leadership assignments.</p>';
   return out+'<h1>'+(isNew?'Create staff account':'Edit staff account')+'</h1><form id="staff-edit">'+field('Full name','full_name',p.full_name,'text',true)+(isNew?field('Email','email','','email',true)+field('Temporary password (at least 12 characters)','password','','password',true)+'<label>Primary role<select name="role">'+roles.map(v=>'<option value="'+v+'">'+esc(v.replaceAll('_',' '))+'</option>').join('')+'</select></label>'+checks('Additional roles (optional)','additional_roles',roles,[]):'<p>Primary role: '+esc(p.role)+'</p>')+
   (!isNew?checks('Additional roles','additional_roles',roles.filter(v=>v!==p.role),p.additional_roles||[]):'')+
-  checks('Station access','stations',stations,p.stations||[])+
+  checks('Station access','stations',stations,p.stations||[])+field('Public profile photo URL (optional)','photo_url',p.photo_url||'','url')+area('Public biography (optional)','biography',p.biography||'')+
   (!isNew&&!leader?'<label><input class="check" type="checkbox" name="active" '+(p.active?'checked':'')+'> Active account</label>':'')+'<button>Save account</button></form>';
  }
  function bind(part){
@@ -26,7 +27,7 @@ export function createStaff({getDb,getProfile,esc,refresh}) {
   const db=getDb();
   if(!loaded&&!loading){loading=true;db.from('profiles').select('id,full_name,role,additional_roles,stations,active').order('full_name').then(({data,error})=>{loading=false;loaded=true;rows=data||[];notice=error?error.message:'';refresh();});}
   const f=document.querySelector('#staff-edit');if(!f)return;
-  f.onsubmit=async e=>{e.preventDefault();if(!allowed())return;const d=new FormData(f),isNew=part[2]==='new';const payload={action:isNew?'create':'update',full_name:String(d.get('full_name')||'').trim(),stations:d.getAll('stations'),additional_roles:d.getAll('additional_roles')};
+  f.onsubmit=async e=>{e.preventDefault();if(!allowed())return;const d=new FormData(f),isNew=part[2]==='new';const payload={action:isNew?'create':'update',full_name:String(d.get('full_name')||'').trim(),stations:d.getAll('stations'),additional_roles:d.getAll('additional_roles'),photo_url:String(d.get('photo_url')||'').trim(),biography:String(d.get('biography')||'').trim()};
    if(isNew){payload.email=d.get('email');payload.password=d.get('password');payload.role=d.get('role');if(!payload.stations.length){notice='Select at least one station for this staff account.';refresh();return;}if(String(payload.password||'').length<12){notice='Use a temporary password with at least 12 characters.';refresh();return;}}else{payload.id=part[2];const p=rows.find(x=>x.id===part[2]);if(p&&!['director','manager'].includes(p.role))payload.active=d.has('active');}
    const b=f.querySelector('button');b.disabled=true;notice='';
    try{const {data,error}=await db.functions.invoke('staff-admin',{body:payload});if(error||!data?.ok){let detail=data?.error;if(error?.context){try{detail=(await error.context.json()).error||detail;}catch{}}throw new Error(detail||error?.message||'Account update failed.');}
