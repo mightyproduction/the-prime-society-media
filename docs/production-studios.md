@@ -44,3 +44,9 @@ This first output integration exports the broadcaster collaboration room. The lo
 Quick Radio Studio joins the station's private broadcaster room, builds a microphone/music mix with Web Audio, and publishes the mixed audio track to LiveKit. The faders remain independent; there is no automatic ducking. Quick TV Studio publishes the device camera and microphone tracks to the Mega Prime TV broadcaster room. Once a broadcaster is publishing, management can start public RTMP egress from Public Station Output.
 
 The uploaded TV file remains a local preview; it is not yet inserted into the live programme. Reporter contribution links remain coordination records and are not yet live media feeds. Public output still requires a configured LiveKit Egress service, RTMP ingest destination and public playback URL.
+
+## Live reporter connections
+
+Deploy the `reporter-live-control` Edge Function with the existing Supabase service-role and LiveKit secrets. Management approves a reporter's request; only the submitting reporter, with an active reporter role and station assignment, can then publish a camera/microphone feed into that station's broadcaster room. Management can subscribe to a connected feed for a private preview and can disconnect the reporter participant from LiveKit. Reporter tracks join the same room captured by the station's configured composite egress.
+
+The management preview is private and is not itself the public programme player. TV lower-third graphics and a dedicated programme-switcher layout remain a separate production-layout task.
