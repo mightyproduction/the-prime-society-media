@@ -9,7 +9,7 @@ import { createManagement } from './management.js';
 import './management.css';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
-import Hls from 'hls.js';
+import { Room, RoomEvent, Track } from 'livekit-client';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -21,35 +21,63 @@ const stations = [
   {station:'mega_prime_tv', station_name:'Mega Prime TV', description:'Fresh Eyes on Every News'}
 ];
 let session = null, profile = null, settings = [], message = '', route = location.hash.slice(1) || 'home';
-let publicHls = null, publicStationTimer = null, publicStationRequest = 0;
-function stopPublicPlayer(){ if(publicStationTimer){clearInterval(publicStationTimer);publicStationTimer=null;} if(publicHls){publicHls.destroy();publicHls=null;} publicStationRequest++; }
+let publicLiveRoom = null, publicStationTimer = null, publicStationRequest = 0;
+function stopPublicPlayer(){
+ if(publicStationTimer){clearInterval(publicStationTimer);publicStationTimer=null;}
+ const room=publicLiveRoom;publicLiveRoom=null;
+ if(room)room.disconnect().catch(()=>{});
+ publicStationRequest++;
+}
 function mountPublicPlayer(stationId){
  const request=++publicStationRequest;
  const refreshPlayer=async()=>{
   if(route!=='station/'+stationId||request!==publicStationRequest)return;
   const status=document.querySelector('#stream-status'),holder=document.querySelector('#player');
   if(!status||!holder||!db)return;
-  const {data,error}=await db.from('station_transmissions').select('status,stream_url,started_at').eq('station',stationId).eq('status','on_air').maybeSingle();
+  const {data,error}=await db.from('station_transmissions').select('status,started_at').eq('station',stationId).eq('status','on_air').maybeSingle();
   if(request!==publicStationRequest||route!=='station/'+stationId)return;
   if(error){status.textContent='Live status is temporarily unavailable.';return;}
-  if(!data){status.textContent='OFF AIR · This station is not broadcasting at the moment.';if(publicHls){publicHls.destroy();publicHls=null;}holder.replaceChildren();return;}
-  const source=data.stream_url||settings.find(x=>x.station===stationId)?.stream_url;
-  if(!source){status.textContent='ON AIR · The public player is being configured.';return;}
-  let parsed;try{parsed=new URL(source);if(!['https:','http:'].includes(parsed.protocol))throw new Error();}catch{status.textContent='ON AIR · The configured stream address is invalid.';return;}
-  status.textContent='ON AIR · '+(stationId==='mega_prime_tv'?'Watch the live television stream.':'Listen to the live radio stream.');
-  const existing=holder.querySelector('audio,video');
-  if(existing&&existing.dataset.streamUrl===parsed.href)return;
-  if(publicHls){publicHls.destroy();publicHls=null;}
-  const media=document.createElement(stationId==='mega_prime_tv'?'video':'audio');
-  media.controls=true;media.preload='none';media.autoplay=false;media.src=parsed.href;media.dataset.streamUrl=parsed.href;
-  if(stationId==='mega_prime_tv'){media.playsInline=true;media.setAttribute('playsinline','');media.style.width='100%';}
-  holder.replaceChildren(media);
-  if(parsed.pathname.toLowerCase().endsWith('.m3u8')&&!media.canPlayType('application/vnd.apple.mpegurl')){
-   if(Hls.isSupported()){
-    publicHls=new Hls({enableWorker:true,lowLatencyMode:true});
-    publicHls.loadSource(parsed.href);publicHls.attachMedia(media);
-    publicHls.on(Hls.Events.ERROR,(_event,data)=>{if(data.fatal){status.textContent='ON AIR · Player reconnecting. Press play again shortly.';publicHls?.startLoad();}});
-   }else status.textContent='ON AIR · This browser cannot play the configured HLS stream.';
+  if(!data){
+   status.textContent='OFF AIR · This station is not broadcasting at the moment.';
+   const old=publicLiveRoom;publicLiveRoom=null;if(old)old.disconnect().catch(()=>{});
+   holder.replaceChildren();return;
+  }
+  if(publicLiveRoom){status.textContent='ON AIR · Connected to the live '+(stationId==='mega_prime_tv'?'television picture.':'radio audio.');return;}
+  status.textContent='ON AIR · Connecting to the live station…';
+  const {data:access,error:accessError}=await db.functions.invoke('station-live-token',{body:{station:stationId,mode:'listener'}});
+  if(request!==publicStationRequest||route!=='station/'+stationId)return;
+  if(accessError||!access?.token||!access?.url){
+   status.textContent=access?.error||accessError?.message||'The live player could not connect. Please try again.';
+   return;
+  }
+  const room=new Room({adaptiveStream:true,dynacast:true});
+  room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>{
+   if(request!==publicStationRequest)return;
+   const element=track.attach();
+   element.dataset.liveStationTrack='true';
+   if(track.kind===Track.Kind.Video){
+    element.autoplay=true;element.playsInline=true;element.controls=false;
+    element.style.width='100%';element.style.maxWidth='100%';element.style.borderRadius='10px';
+    const tile=document.createElement('div');tile.className='live-video-tile';
+    const label=document.createElement('p');label.textContent=participant?.name||participant?.identity||'Live camera';
+    tile.append(label,element);holder.append(tile);
+   }else{
+    element.autoplay=true;element.controls=true;element.style.width='100%';
+    holder.append(element);
+   }
+  });
+  room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(el=>{el.pause?.();el.srcObject=null;el.remove();}));
+  room.on(RoomEvent.Disconnected,()=>{
+   if(publicLiveRoom===room){publicLiveRoom=null;if(status)status.textContent='ON AIR · Connection lost. Reopen the player to reconnect.';}
+  });
+  try{
+   await room.connect(access.url,access.token);
+   if(request!==publicStationRequest||route!=='station/'+stationId){await room.disconnect();return;}
+   publicLiveRoom=room;
+   status.textContent='ON AIR · Live '+(stationId==='mega_prime_tv'?'television':'radio')+' connected. Press play if your browser asks.';
+  }catch{
+   await room.disconnect().catch(()=>{});
+   status.textContent='ON AIR · Live connection failed. Please try again shortly.';
   }
  };
  refreshPlayer();publicStationTimer=setInterval(refreshPlayer,15000);
