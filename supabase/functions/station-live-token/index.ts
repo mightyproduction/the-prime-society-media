@@ -89,7 +89,7 @@ Deno.serve(async req => {
     if (mode === 'listener') {
       const { data: transmission, error } = await admin
         .from('station_transmissions')
-        .select('id, tv_layout, lower_third, programme_title, presenter_name, ticker')
+        .select('id, tv_layout, lower_third, programme_title, presenter_name, ticker, ticker_label')
         .eq('station', station)
         .eq('status', 'on_air')
         .order('started_at', { ascending: false })
@@ -106,12 +106,25 @@ Deno.serve(async req => {
         await admin.from('station_output_sessions').upsert({ station, status: 'stopped', updated_at: now }, { onConflict: 'station' });
         return reply(409, { error: 'The station has no active programme audio/video at the moment.' });
       }
+      let stationLogo = '';
+      if (station === 'mega_prime_tv') {
+        const { data: stationSettings } = await admin.from('station_settings')
+          .select('logo_url').eq('station', station).maybeSingle();
+        stationLogo = stationSettings?.logo_url || '';
+        if (!stationLogo) {
+          const { data: tvPage } = await admin.from('website_pages')
+            .select('content').eq('slug', 'mega-prime-tv').eq('published', true).maybeSingle();
+          stationLogo = tvPage?.content?.brand_logo || '';
+        }
+      }
       publicMetadata = {
         tv_layout: transmission.tv_layout || 'studio-grid',
         lower_third: transmission.lower_third || '',
         programme_title: transmission.programme_title || '',
         presenter_name: transmission.presenter_name || '',
-        ticker: transmission.ticker || ''
+        ticker: transmission.ticker || '',
+        ticker_label: transmission.ticker_label || '',
+        logo_url: stationLogo
       };
     } else {
       const bearer = req.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
