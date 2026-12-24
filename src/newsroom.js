@@ -19,7 +19,7 @@ export function createNewsroom({getDb,getProfile,esc,refresh,getStations}){
    rows.filter(x=>mode==='anchor'||x.author_id===getProfile()?.id).map(x=>'<article><h3>'+esc(x.title||'Untitled report')+'</h3><p>'+esc(x.published?'Published':'Draft')+' · '+esc(new Date(x.created_at).toLocaleString())+'</p>'+link('newsroom/'+mode+'/'+x.id,'Open')+'</article>').join('');
   const item=id==='new'?null:rows.find(x=>x.id===id);
   if(id!=='new'&&!item)return out+'<p>Report not found.</p>';
-  if(item&&item.author_id!==getProfile()?.id&&!manage())return out+'<article><h2>'+esc(item.title)+'</h2><p>'+esc(item.summary)+'</p><p style="white-space:pre-wrap">'+esc(item.body)+'</p></article>';
+  if(item&&item.author_id!==getProfile()?.id&&!manage()&&mode!=='anchor')return out+'<article><h2>'+esc(item.title)+'</h2><p>'+esc(item.summary)+'</p><p style="white-space:pre-wrap">'+esc(item.body)+'</p></article>';
   return out+'<form id="news-edit"><label>Title<input name="title" required value="'+esc(item?.title||'')+'"></label><label>Summary<textarea name="summary" rows="3">'+esc(item?.summary||'')+'</textarea></label><label>Report / script<textarea name="body" rows="12">'+esc(item?.body||'')+'</textarea></label><label>Image URL (optional)<input type="url" name="image_url" value="'+esc(item?.image_url||'')+'"></label><p>Save unfinished work as a draft. Only management can publish.</p><button>Save draft</button></form>';
  }
  function bind(route){
@@ -30,7 +30,7 @@ export function createNewsroom({getDb,getProfile,esc,refresh,getStations}){
   if(!loaded&&!loading){loading=true;db.from('news_articles').select('*').order('created_at',{ascending:false}).then(({data,error})=>{loading=false;loaded=true;rows=data||[];notice=error?error.message:'';refresh();});}
   const f=document.querySelector('#news-edit');if(!f)return;
   f.onsubmit=async e=>{e.preventDefault();if(!allowed(mode))return;const d=new FormData(f),item=rows.find(x=>x.id===id);if(id!=='new'&&!item)return;
-   const payload={title:String(d.get('title')).trim(),summary:d.get('summary'),body:d.get('body'),image_url:d.get('image_url')||null,updated_at:new Date().toISOString()};
+   const payload={title:String(d.get('title')).trim(),summary:d.get('summary'),body:d.get('body'),image_url:d.get('image_url')||null,published:manage()?d.has('published'):false,updated_at:new Date().toISOString()};
    if(!payload.title){notice='Enter a title.';refresh();return;}
    f.querySelector('button').disabled=true;
    let result=id==='new'?await db.from('news_articles').insert({...payload,author_id:p.id,published:false}):await db.from('news_articles').update(payload).eq('id',id);
