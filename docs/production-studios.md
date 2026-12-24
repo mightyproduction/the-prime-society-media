@@ -38,3 +38,9 @@ Each RTMP secret must be the complete private ingest destination (including its 
 The Edge Function checks the signed-in Director/Manager role, starts a LiveKit room-composite RTMP egress for the station's private broadcaster room, and updates the public station transmission status. Radio stations are configured as audio-only output; Mega Prime TV sends room audio and video. LiveKit Cloud Egress is available on LiveKit Cloud; self-hosted LiveKit requires a separately deployed Egress service. The website cannot start a stream until these services, RTMP ingest destinations, and public playback URLs are configured.
 
 This first output integration exports the broadcaster collaboration room. The local Quick Radio mixer/file preview and Outside Broadcast reporter contribution are not yet routed into that room's programme mix. The RTMP destination must accept the output protocol and provide a compatible public playback endpoint.
+
+## Routing programme audio/video into public output
+
+Quick Radio Studio joins the station's private broadcaster room, builds a microphone/music mix with Web Audio, and publishes the mixed audio track to LiveKit. The faders remain independent; there is no automatic ducking. Quick TV Studio publishes the device camera and microphone tracks to the Mega Prime TV broadcaster room. Once a broadcaster is publishing, management can start public RTMP egress from Public Station Output.
+
+The uploaded TV file remains a local preview; it is not yet inserted into the live programme. Reporter contribution links remain coordination records and are not yet live media feeds. Public output still requires a configured LiveKit Egress service, RTMP ingest destination and public playback URL.
