@@ -21,6 +21,13 @@ Deno.serve(async req=>{
   const b=await req.json();
   const name=typeof b.full_name==='string'?b.full_name.trim():'';
   if(!name||name.length>120)return reply(400,{error:'Enter a valid full name.'});
+  const biography=typeof b.biography==='string'?b.biography.trim():'';
+  if(biography.length>1500)return reply(400,{error:'Biography must be 1,500 characters or fewer.'});
+  let photoUrl:string|null=null;
+  if(typeof b.photo_url==='string'&&b.photo_url.trim()){
+   try{const parsed=new URL(b.photo_url.trim());if(parsed.protocol!=='https:')return reply(400,{error:'Profile photo must use a secure HTTPS link.'});photoUrl=parsed.toString();}
+   catch{return reply(400,{error:'Enter a valid HTTPS profile photo link.'});}
+  }
   const valid=(a:unknown,allowed:string[])=>Array.isArray(a)&&a.every(x=>typeof x==='string'&&allowed.includes(x))&&new Set(a).size===a.length;
   if(!valid(b.stations,stations)||!valid(b.additional_roles,roles))return reply(400,{error:'Invalid station or role assignment.'});
   if(b.action==='create'){
@@ -29,7 +36,7 @@ Deno.serve(async req=>{
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply(400,{error:'Invalid email.'});
    const {data,error}=await admin.auth.admin.createUser({email,password:b.password,email_confirm:true});
    if(error||!data.user)return reply(400,{error:error?.message||'Account creation failed.'});
-   const {error:pe}=await admin.from('profiles').upsert({id:data.user.id,full_name:name,role:b.role,additional_roles:b.additional_roles.filter((x:string)=>x!==b.role),stations:b.stations,active:true},{onConflict:'id'});
+   const {error:pe}=await admin.from('profiles').upsert({id:data.user.id,full_name:name,role:b.role,additional_roles:b.additional_roles.filter((x:string)=>x!==b.role),stations:b.stations,photo_url:photoUrl,biography,active:true},{onConflict:'id'});
    if(pe){const rollback=await admin.auth.admin.deleteUser(data.user.id);return reply(500,{error:rollback.error?`Profile creation failed (${pe.message}); account cleanup also failed (${rollback.error.message}). Contact the administrator.`:`Profile creation failed (${pe.message}); account creation was rolled back.`});}
    return reply(200,{ok:true,id:data.user.id});
   }
@@ -39,7 +46,7 @@ Deno.serve(async req=>{
    if(error||!target)return reply(404,{error:'Account not found.'});
    const leader=leaders.includes(target.role);
    if(leader&&caller.role!=='director')return reply(403,{error:'Only the director may edit leadership assignments.'});
-   const patch:Record<string,unknown>={full_name:name,stations:b.stations,additional_roles:b.additional_roles.filter((x:string)=>x!==target.role)};
+   const patch:Record<string,unknown>={full_name:name,stations:b.stations,additional_roles:b.additional_roles.filter((x:string)=>x!==target.role),photo_url:photoUrl,biography};
    if(!leader&&typeof b.active==='boolean')patch.active=b.active;
    const {error:ue}=await admin.from('profiles').update(patch).eq('id',b.id);
    if(ue)return reply(400,{error:ue.message});
