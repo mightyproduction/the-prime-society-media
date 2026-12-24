@@ -3,6 +3,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
  let sessions=[],handoffs=[],busy='',notice='',loaded=false,owner='',tvLayout='studio-grid',lowerThird='',programmeTitle='',presenterName='',ticker='';
  const p=()=>getProfile(),allowed=()=>p()?.active&&['director','manager'].includes(p().role);
  const name=id=>getStations().find(s=>s.station===id)?.station_name||id;
+ async function responseError(error,data){let detail=data?.error;if(error?.context?.json){try{const body=await error.context.json();detail=body.error||detail;}catch{}}return detail||error?.message||'Station output request failed.';}
  function view(){
   if(!allowed())return '<h1>Access denied</h1><a href="#portal">Staff portal</a>';
   const escVal=esc;
@@ -54,7 +55,7 @@ export function createOutput({getDb,getProfile,esc,refresh,getStations}){
    busy=station;notice='';refresh();
    const {data,error}=await getDb().functions.invoke('station-output-control',{body:{action,station,layout:tvLayout,lower_third:lowerThird,programme_title:programmeTitle,presenter_name:presenterName,ticker}});
    busy='';
-   if(error||data?.error)notice=data?.error||error?.message||'Station output request failed.';
+   if(error||data?.error)notice=await responseError(error,data);
    else notice=action==='start'?'Public station output started.':'Public station output stopped.';
    await load();
   });
